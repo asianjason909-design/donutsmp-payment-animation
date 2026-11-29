@@ -11,7 +11,7 @@ import java.util.List;
 final class SceneManager {
     /** Only payments from > $0 up to and including $1T get an animation. */
     static final double MAX = 1.0e12;
-
+static final double MIN = 1.0e6;
     private record Active(Ctx ctx, Tiers.Tier tier) {}
 
     private static final List<Active> ACTIVE = new ArrayList<>();
@@ -26,8 +26,7 @@ final class SceneManager {
     static void play(double amount, String payer) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        if (!(amount > 0) || amount > MAX) return;
-
+if (amount < MIN || amount > MAX) return;
         int tier = tierFor(amount);
         double progress;
         if (tier == 0) progress = Math.min(1.0, amount / 10.0);
