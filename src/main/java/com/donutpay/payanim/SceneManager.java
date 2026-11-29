@@ -1,17 +1,16 @@
 package com.donutpay.payanim;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
 final class SceneManager {
-    /** Only payments from > $0 up to and including $1T get an animation. */
+    /** Only payments from $1M up to and including $1T get an animation. */
+    static final double MIN = 1.0e6;
     static final double MAX = 1.0e12;
-static final double MIN = 1.0e6;
+
     private record Active(Ctx ctx, Tiers.Tier tier) {}
 
     private static final List<Active> ACTIVE = new ArrayList<>();
@@ -26,7 +25,8 @@ static final double MIN = 1.0e6;
     static void play(double amount, String payer) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-if (amount < MIN || amount > MAX) return;
+        if (amount < MIN || amount > MAX) return;
+
         int tier = tierFor(amount);
         double progress;
         if (tier == 0) progress = Math.min(1.0, amount / 10.0);
@@ -34,11 +34,6 @@ if (amount < MIN || amount > MAX) return;
         else progress = Math.min(1.0, Math.log10(amount) - tier);
 
         Tiers.Tier t = Tiers.ALL[tier];
-               Tiers.Tier t = Tiers.ALL[tier];
-
-        if (ACTIVE.size() >= 10) ACTIVE.remove(0);
-        ACTIVE.add(new Active(new Ctx(mc, mc.level, tier, amount, progress), t));
-    }
 
         if (ACTIVE.size() >= 10) ACTIVE.remove(0);
         ACTIVE.add(new Active(new Ctx(mc, mc.level, tier, amount, progress), t));
