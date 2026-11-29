@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "payanim",
+  "version": "${version}",
+  "name": "DonutSMP Pay Animations",
+  "description": "Plays a unique animation/scene when someone pays you. Bigger payment = bigger scene (up to $1T).",
+  "authors": [],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.donutpay.payanim.PayAnimClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
