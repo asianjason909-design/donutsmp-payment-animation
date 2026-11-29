@@ -34,9 +34,11 @@ if (amount < MIN || amount > MAX) return;
         else progress = Math.min(1.0, Math.log10(amount) - tier);
 
         Tiers.Tier t = Tiers.ALL[tier];
-        mc.player.sendSystemMessage(
-            Component.literal("$ PAYMENT! " + payer + " paid you " + PayParser.format(amount) + "  [" + t.name() + "]")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+               Tiers.Tier t = Tiers.ALL[tier];
+
+        if (ACTIVE.size() >= 10) ACTIVE.remove(0);
+        ACTIVE.add(new Active(new Ctx(mc, mc.level, tier, amount, progress), t));
+    }
 
         if (ACTIVE.size() >= 10) ACTIVE.remove(0);
         ACTIVE.add(new Active(new Ctx(mc, mc.level, tier, amount, progress), t));
