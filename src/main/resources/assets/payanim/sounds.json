@@ -1,0 +1,82 @@
+{
+  "boom": {
+    "sounds": [
+      "payanim:boom"
+    ]
+  },
+  "cash": {
+    "sounds": [
+      "payanim:cash"
+    ]
+  },
+  "chime_up": {
+    "sounds": [
+      "payanim:chime_up"
+    ]
+  },
+  "choir": {
+    "sounds": [
+      "payanim:choir"
+    ]
+  },
+  "coin": {
+    "sounds": [
+      "payanim:coin"
+    ]
+  },
+  "crowd": {
+    "sounds": [
+      "payanim:crowd"
+    ]
+  },
+  "firework": {
+    "sounds": [
+      "payanim:firework"
+    ]
+  },
+  "horn": {
+    "sounds": [
+      "payanim:horn"
+    ]
+  },
+  "jackpot": {
+    "sounds": [
+      "payanim:jackpot"
+    ]
+  },
+  "riser": {
+    "sounds": [
+      "payanim:riser"
+    ]
+  },
+  "rocket": {
+    "sounds": [
+      "payanim:rocket"
+    ]
+  },
+  "slot_spin": {
+    "sounds": [
+      "payanim:slot_spin"
+    ]
+  },
+  "slot_stop": {
+    "sounds": [
+      "payanim:slot_stop"
+    ]
+  },
+  "sparkle": {
+    "sounds": [
+      "payanim:sparkle"
+    ]
+  },
+  "tick": {
+    "sounds": [
+      "payanim:tick"
+    ]
+  },
+  "whoosh": {
+    "sounds": [
+      "payanim:whoosh"
+    ]
+  }
+}

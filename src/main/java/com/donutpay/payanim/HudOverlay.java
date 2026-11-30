@@ -13,6 +13,7 @@ import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -31,8 +32,8 @@ final class HudOverlay {
     private static final String[] HEAD = {
         "MASSIVE PAYMENT", "OUT OF THIS WORLD", "LEGENDARY PAYMENT", "MYTHIC PAYMENT", "ULTIMATE PAYMENT"
     };
-    private static final int[] COLOR = {0xB066FF, 0xFFD700, 0xFF66CC, 0xFF7A1A, 0xFFFFFF};
-    private static final long[] DURATION = {5000, 6000, 7000, 8000, 10000};
+    private static final int[] COLOR = {0xB066FF, 0x55FFAA, 0xFF66CC, 0xFF7A1A, 0xFFFFFF};
+    private static final long[] DURATION = {5000, 7500, 7000, 7000, 10000};
     private static final long TOAST_MS = 4500;
 
     private record Cue(long at, SoundEvent sound, float pitch) {}
@@ -94,7 +95,7 @@ final class HudOverlay {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && mc.player != null) {
             mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1f, 1.3f, false);
+                Sfx.get("coin"), SoundSource.PLAYERS, 1f, 1f, false);
         }
     }
 
@@ -122,46 +123,75 @@ final class HudOverlay {
         }
     }
 
+    private static void add(List<Cue> l, long at, String name, float pitch) {
+        l.add(new Cue(at, Sfx.get(name), pitch));
+    }
+
+    private static void addVanilla(List<Cue> l, long at, SoundEvent ev, float pitch) {
+        l.add(new Cue(at, ev, pitch));
+    }
+
     private static Cue[] cues(int level) {
-        return switch (level) {
-            case 0 -> new Cue[]{
-                new Cue(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9f),
-                new Cue(500, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1f),
-                new Cue(1100, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f)};
-            case 1 -> new Cue[]{
-                new Cue(0, SoundEvents.BEACON_ACTIVATE, 1f),
-                new Cue(600, SoundEvents.PLAYER_LEVELUP, 1f),
-                new Cue(900, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0f),
-                new Cue(1100, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f),
-                new Cue(1300, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f),
-                new Cue(1500, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6f),
-                new Cue(1700, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.8f)};
-            case 2 -> new Cue[]{
-                new Cue(0, SoundEvents.PLAYER_LEVELUP, 1f),
-                new Cue(1800, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f),
-                new Cue(2500, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f),
-                new Cue(3200, SoundEvents.AMETHYST_BLOCK_CHIME, 1.4f),
-                new Cue(3900, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f),
-                new Cue(4000, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1f)};
-            case 3 -> new Cue[]{
-                new Cue(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f),
-                new Cue(800, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1f),
-                new Cue(2000, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.9f),
-                new Cue(3200, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.1f),
-                new Cue(4400, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1f),
-                new Cue(5600, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.9f),
-                new Cue(6800, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.1f)};
-            default -> new Cue[]{
-                new Cue(0, SoundEvents.WITHER_SPAWN, 0.8f),
-                new Cue(400, SoundEvents.ENDER_DRAGON_GROWL, 1f),
-                new Cue(700, SoundEvents.LIGHTNING_BOLT_THUNDER, 1f),
-                new Cue(2400, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.9f),
-                new Cue(4100, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.1f),
-                new Cue(5800, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.9f),
-                new Cue(7500, SoundEvents.LIGHTNING_BOLT_THUNDER, 1f),
-                new Cue(8200, SoundEvents.ENDER_DRAGON_DEATH, 1f),
-                new Cue(8500, SoundEvents.TOTEM_USE, 0.8f)};
-        };
+        List<Cue> l = new ArrayList<>();
+        switch (level) {
+            case 0 -> { // $100M prize wheel: whoosh, horn, then wheel ticks slowing down
+                add(l, 0, "whoosh", 1f);
+                add(l, 150, "horn", 0.9f);
+                add(l, 600, "sparkle", 1f);
+                long[] ticks = {900, 1000, 1100, 1230, 1380, 1560, 1780, 2050, 2400, 2850, 3400};
+                for (long tk : ticks) add(l, tk, "tick", 0.9f);
+                add(l, 3600, "cash", 1f);
+            }
+            case 1 -> { // $1B rockets
+                add(l, 0, "horn", 1f);
+                for (int k = 0; k < 6; k++) {
+                    add(l, k * 1200L, "rocket", 1f);
+                    add(l, k * 1200L + 800, "firework", 1f + (k % 2) * 0.1f);
+                }
+                add(l, 4000, "sparkle", 1f);
+                add(l, 5200, "chime_up", 1f);
+            }
+            case 2 -> { // $10B slot machine
+                add(l, 0, "chime_up", 1f);
+                add(l, 300, "slot_spin", 1f);
+                add(l, 1500, "slot_spin", 1f);
+                add(l, 1800, "slot_stop", 1f);
+                add(l, 2500, "slot_stop", 1.15f);
+                add(l, 3200, "slot_stop", 1.3f);
+                add(l, 3900, "jackpot", 1f);
+                add(l, 3900, "horn", 1f);
+                for (int i = 0; i < 5; i++) add(l, 4300 + i * 150L, "coin", 0.9f + i * 0.1f);
+            }
+            case 3 -> { // $100B coin storm
+                add(l, 0, "cash", 1f);
+                add(l, 100, "whoosh", 0.9f);
+                float[] pit = {1f, 1.25f, 0.9f, 1.5f, 1.1f, 1.35f, 0.95f, 1.6f, 1.2f, 1.45f, 1.05f, 1.3f};
+                for (int i = 0; i < pit.length; i++) add(l, 300 + i * 260L, "coin", pit[i]);
+                add(l, 1200, "crowd", 1f);
+                add(l, 3500, "chime_up", 1f);
+                add(l, 4500, "sparkle", 1f);
+            }
+            default -> { // $1T galaxy: boom, riser, choir, a boom on every lightning bolt
+                add(l, 0, "boom", 1f);
+                add(l, 100, "riser", 1f);
+                add(l, 200, "choir", 1f);
+                long[] bolts = {1700, 3400, 5100, 6800, 8500};
+                for (int i = 0; i < bolts.length; i++) {
+                    add(l, bolts[i], "boom", 0.9f + (i % 3) * 0.1f);
+                    addVanilla(l, bolts[i], SoundEvents.LIGHTNING_BOLT_THUNDER, 1f);
+                }
+                add(l, 2500, "sparkle", 1f);
+                add(l, 4200, "sparkle", 1.1f);
+                add(l, 5900, "sparkle", 1.2f);
+                add(l, 3400, "horn", 1f);
+                add(l, 8500, "horn", 1.1f);
+                add(l, 8800, "jackpot", 1f);
+                add(l, 8800, "crowd", 1f);
+                addVanilla(l, 8800, SoundEvents.ENDER_DRAGON_DEATH, 1f);
+            }
+        }
+        l.sort(Comparator.comparingLong(Cue::at));
+        return l.toArray(new Cue[0]);
     }
 
     // ================================================================ render
@@ -184,13 +214,13 @@ final class HudOverlay {
         double fade = Math.max(0.0, Math.min(1.0, Math.min(t / 350.0, (dur - t) / 600.0)));
         int accent = lv == 4 ? hsv((float) ((t / 1500.0) % 1.0), 0.55f, 1f) : COLOR[lv];
 
-        g.fill(0, 0, w, h, argb(0x0B0616, (lv == 1 ? 0.50 : 0.60) * fade));
+        g.fill(0, 0, w, h, argb(0x0B0616, (lv == 3 ? 0.50 : 0.60) * fade));
 
         switch (lv) {
             case 0 -> sceneWheel(g, font, w, h, t, fade, accent, s);
-            case 1 -> sceneCoins(g, font, w, h, t, fade, s);
+            case 1 -> sceneRocket(g, font, w, h, t, fade, s);
             case 2 -> sceneSlots(g, font, w, h, t, fade, accent);
-            case 3 -> sceneRocket(g, font, w, h, t, fade, s);
+            case 3 -> sceneCoins(g, font, w, h, t, fade, s);
             default -> sceneGalaxy(g, font, w, h, t, fade, accent, s);
         }
 
