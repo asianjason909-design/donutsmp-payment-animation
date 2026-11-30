@@ -2,7 +2,7 @@ package com.donutpay.payanim;
 
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.Util;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -86,8 +86,7 @@ final class HudOverlay {
             active = null;
             return;
         }
-        long now = Util.getMillis();
-        if (active != null && now - active.start >= DURATION[active.level]) active = null;
+long now = System.currentTimeMillis();        if (active != null && now - active.start >= DURATION[active.level]) active = null;
         if (active == null && !QUEUE.isEmpty()) {
             active = QUEUE.poll();
             active.start = now;
@@ -148,8 +147,7 @@ final class HudOverlay {
         if (s == null) return;
         Minecraft mc = Minecraft.getInstance();
         long dur = DURATION[s.level];
-        double t = Util.getMillis() - s.start;
-        if (t < 0 || t >= dur) return;
+double t = System.currentTimeMillis() - s.start;        if (t < 0 || t >= dur) return;
 
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
