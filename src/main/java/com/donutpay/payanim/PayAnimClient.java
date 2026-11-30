@@ -13,6 +13,7 @@ public class PayAnimClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PayParser.loadConfig();
+        HudOverlay.register();
 
         // Only server/system messages (not normal player chat) are checked, so players can't fake payments.
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -28,9 +29,8 @@ public class PayAnimClient implements ClientModInitializer {
             String arg = m.substring(8).trim();
             double amount;
             if (arg.equalsIgnoreCase("next") || arg.isEmpty()) {
-                testTier = (testTier + 1) % Tiers.ALL.length;
-                amount = testTier == 0 ? 5 : Math.pow(10, testTier) * 1.5;
-                if (testTier == 12) amount = 1.0e12;
+                testTier = (testTier < 6 || testTier >= 12) ? 6 : testTier + 1;
+                amount = testTier == 12 ? 1.0e12 : Math.pow(10, testTier) * 1.5;
             } else {
                 Double v = PayParser.parseBare(arg);
                 if (v == null) return false;

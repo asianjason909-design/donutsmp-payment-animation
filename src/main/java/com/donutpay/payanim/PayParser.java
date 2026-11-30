@@ -20,6 +20,7 @@ final class PayParser {
     // Anchored at the start so a player typing "X paid you $1T" in chat (which has a prefix) is ignored.
     private static final String DEFAULT_REGEX =
         "(?i)^\\s*(?<player>\\w{3,16})\\s+(?:has\\s+)?(?:paid|sent)\\s+you\\s+[^0-9\\s]{0,3}\\s*(?<amount>[0-9][0-9,]*(?:\\.[0-9]+)?)(?<suffix>[kmbt])?(?![a-z])";
+
     private static Pattern pattern = Pattern.compile(DEFAULT_REGEX);
     private static final Pattern BARE = Pattern.compile("(?i)^\\$?([0-9][0-9,]*(?:\\.[0-9]+)?)([kmbt])?$");
 
