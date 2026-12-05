@@ -28,13 +28,16 @@ import java.util.Random;
  */
 final class HudOverlay {
     static final int FIRST_TIER = 8; // tier 8 = $100M (first full overlay)
+    /** $500M up to (not including) $1B plays the special vault heist show. */
+    static final double VAULT_MIN = 5.0e8;
+    static final double VAULT_MAX = 1.0e9;
 
     private static final String STAR = "\u2605";
     private static final String[] HEAD = {
-        "MASSIVE PAYMENT", "OUT OF THIS WORLD", "LEGENDARY PAYMENT", "MYTHIC PAYMENT", "ULTIMATE PAYMENT"
+        "MASSIVE PAYMENT", "OUT OF THIS WORLD", "LEGENDARY PAYMENT", "MYTHIC PAYMENT", "ULTIMATE PAYMENT", "THE VAULT IS OPEN"
     };
-    private static final int[] COLOR = {0xB066FF, 0x55FFAA, 0xFF66CC, 0xFF7A1A, 0xFFFFFF};
-    private static final long[] DURATION = {5000, 7500, 7000, 7000, 10000};
+    private static final int[] COLOR = {0xB066FF, 0x55FFAA, 0xFF66CC, 0xFF7A1A, 0xFFFFFF, 0xFFC83C};
+    private static final long[] DURATION = {5000, 7500, 7000, 7000, 10000, 9000};
     private static final long TOAST_MS = 4500;
 
     private record Cue(long at, SoundEvent sound, float pitch, float vol) {}
@@ -86,7 +89,7 @@ final class HudOverlay {
 
     /** Full-screen show. tier = floor(log10(amount)); 8 = $100M ... 12 = $1T */
     static void start(String player, double amount, int tier) {
-        int level = Math.max(0, Math.min(4, tier - FIRST_TIER));
+        int level = (amount >= VAULT_MIN && amount < VAULT_MAX) ? 5 : Math.max(0, Math.min(4, tier - FIRST_TIER));
         if (QUEUE.size() >= 8) return;
         QUEUE.add(new Show(player, amount, level));
     }
@@ -287,6 +290,78 @@ final class HudOverlay {
                 cs(l, 5500, "tada", 1f, 0.8f);
                 vn(l, 5500, "entity.villager.yes", 1f, 0.8f);
             }
+            case 5 -> { // $500M-$999M vault heist
+                // alarm + lasers (0 - 1.5 s)
+                cs(l, 0, "stinger", 1f, 0.9f);
+                cs(l, 0, "siren", 1f, 0.8f);
+                cs(l, 0, "laser_hum", 1f, 0.5f);
+                vn(l, 0, "entity.warden.sonic_boom", 1.2f, 0.5f);
+                for (int i = 0; i < 6; i++) {
+                    cs(l, i * 400L, "alarm_beep", (i % 2 == 0) ? 1f : 1.3f, 0.6f);
+                    vn(l, i * 500L, "block.bell.use", 1.5f, 0.6f);
+                }
+                cs(l, 700, "zap", 1f, 0.6f);
+                cs(l, 1000, "zap", 1.2f, 0.6f);
+                cs(l, 1300, "zap", 0.9f, 0.6f);
+                cs(l, 400, "riser", 1f, 0.6f);
+                // lasers disabled
+                cs(l, 1500, "zap", 0.8f, 0.8f);
+                vn(l, 1500, "block.beacon.deactivate", 0.8f, 0.7f);
+                // dial spinning + bolts retracting (1.5 - 3.4 s)
+                cs(l, 1500, "gears", 1f, 0.8f);
+                for (int i = 0; i < 19; i++) cs(l, 1500 + i * 100L, "tick", 0.9f + i * 0.04f, 0.5f);
+                for (int i = 0; i < 8; i++) {
+                    long b = 1800 + i * 200L;
+                    cs(l, b, "vault_clunk", 0.9f + 0.03f * i, 0.9f);
+                    vn(l, b, "block.piston.contract", 1.3f, 0.4f);
+                    if (i % 2 == 0) vn(l, b, "block.chest.close", 0.7f, 0.6f);
+                }
+                // door opens (3.6 - 4.6 s)
+                cs(l, 3500, "steam_hiss", 1f, 0.8f);
+                vn(l, 3500, "block.fire.extinguish", 0.8f, 0.5f);
+                cs(l, 3600, "door_creak", 1f, 0.8f);
+                vn(l, 3600, "block.iron_door.open", 0.6f, 0.8f);
+                vn(l, 3600, "block.chest.open", 0.7f, 0.8f);
+                cs(l, 3700, "boom", 1f, 0.7f);
+                cs(l, 3700, "cymbal", 1f, 0.7f);
+                cs(l, 3700, "kick", 1f, 1f);
+                vn(l, 3700, "entity.player.levelup", 0.9f, 0.9f);
+                vn(l, 3700, "ui.toast.challenge_complete", 0.9f, 0.9f);
+                vn(l, 3700, "entity.firework_rocket.large_blast", 0.9f, 0.9f);
+                cs(l, 3800, "tada", 1f, 0.8f);
+                cs(l, 4500, "vault_thud", 1f, 0.9f);
+                vn(l, 4500, "block.anvil.land", 0.5f, 0.6f);
+                // cash cannon
+                for (int i = 0; i < 4; i++) cs(l, 3800 + i * 300L, "cash_blast", 1f - i * 0.05f, 0.8f);
+                cs(l, 3900, "coin_cascade", 1f, 0.8f);
+                cs(l, 5500, "coin_cascade", 1.1f, 0.8f);
+                cs(l, 4000, "money_counter", 1f, 0.7f);
+                for (int i = 0; i < 11; i++) vn(l, 3900 + i * 150L, "entity.experience_orb.pickup", 0.8f + (i % 5) * 0.2f, 0.4f);
+                // gold bars stacking: clink gets higher as the pyramid grows
+                for (int i = 0; i < 21; i++) {
+                    long b = 4000 + i * 120L;
+                    float pit = Math.min(2.0f, 0.8f + 0.06f * i);
+                    cs(l, b + 100, "gold_clink", pit, 0.6f);
+                    if (i % 3 == 0) vn(l, b + 100, "block.note_block.chime", pit, 0.5f);
+                }
+                // crown jewel + finale
+                cs(l, 6600, "magic_chime", 1f, 0.8f);
+                cs(l, 6600, "sparkle_up", 1f, 0.7f);
+                vn(l, 6600, "entity.player.levelup", 1.1f, 0.8f);
+                vn(l, 6600, "entity.firework_rocket.twinkle", 1.0f, 0.8f);
+                vn(l, 6800, "entity.firework_rocket.twinkle", 1.2f, 0.8f);
+                vn(l, 7000, "entity.firework_rocket.twinkle", 1.4f, 0.8f);
+                cs(l, 6800, "cheer_short", 1f, 0.7f);
+                cs(l, 7000, "crowd", 1f, 0.8f);
+                cs(l, 7000, "airhorn_double", 1f, 0.7f);
+                vn(l, 7000, "entity.villager.celebrate", 1f, 0.8f);
+                cs(l, 7200, "jackpot", 1f, 0.9f);
+                vn(l, 7200, "entity.firework_rocket.large_blast", 1f, 0.8f);
+                vn(l, 7500, "entity.firework_rocket.large_blast", 1.1f, 0.8f);
+                vn(l, 7800, "entity.firework_rocket.large_blast", 0.9f, 0.8f);
+                cs(l, 7400, "gong", 1f, 0.6f);
+                cs(l, 8000, "slot_bell", 1f, 0.6f);
+            }
             default -> { // $1T galaxy
                 cs(l, 0, "boom", 1f, 1f);
                 cs(l, 0, "impact_hit", 1f, 0.9f);
@@ -365,12 +440,13 @@ final class HudOverlay {
             case 1 -> sceneRocket(g, font, w, h, t, fade, s);
             case 2 -> sceneSlots(g, font, w, h, t, fade, accent, s);
             case 3 -> sceneCoins(g, font, w, h, t, fade, s);
+            case 5 -> sceneVault(g, font, w, h, t, fade, s);
             default -> sceneGalaxy(g, font, w, h, t, fade, accent, s);
         }
 
         // small shake at the start of the two biggest levels
         double shakeX = 0, shakeY = 0;
-        if (lv >= 3 && t < 1200) {
+        if (lv >= 3 && lv != 5 && t < 1200) {
             double k = (1 - t / 1200.0) * (lv - 1);
             shakeX = Math.sin(t / 37.0) * k;
             shakeY = Math.cos(t / 41.0) * k;
@@ -387,7 +463,7 @@ final class HudOverlay {
         String amountText = PayParser.format(s.amount);
         double popAmt = easeOutBack(clamp01((t - 250) / 500.0));
         float amtScale = (float) (Math.min(7.0, (w * 0.5) / Math.max(1, font.width(amountText))) * popAmt);
-        int amtColor = lv >= 3 ? hsv((float) ((t / 900.0) % 1.0), 0.5f, 1f) : 0xFFD700;
+        int amtColor = (lv >= 3 && lv != 5) ? hsv((float) ((t / 900.0) % 1.0), 0.5f, 1f) : 0xFFD700;
         if (fade * popAmt > 0.05) {
             centered(g, font, amountText, w / 2.0 + shakeX, h * 0.27 + shakeY, amtScale, argb(amtColor, fade));
         }
@@ -637,6 +713,212 @@ final class HudOverlay {
         }
         if (fade > 0.05 && t > 900) {
             centered(g, font, "THE ULTIMATE PAYOUT", w / 2.0, h * 0.92, 2.8f, argb(accent, fade));
+        }
+    }
+
+    // ------------------------------------------------ special: $500M - $999M  VAULT HEIST
+    private static void sceneVault(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
+        final int BG = 0x0B0616;
+        int u = Math.max(2, h / 120);
+        double R = Math.min(h * 0.20, w * 0.11);
+        double pop = easeOutBack(clamp01(t / 600.0));
+        double Rv = R * Math.max(0.01, pop);
+
+        // red alarm flashing around the screen + laser grid (first 3.5 s)
+        if (t < 3500) {
+            double pulse = 0.5 + 0.5 * Math.sin(t / 130.0);
+            double a = fade * (0.25 + 0.20 * pulse) * (t < 3000 ? 1.0 : (3500 - t) / 500.0);
+            int eb = Math.max(6, w / 40);
+            g.fill(0, 0, w, eb, argb(0xFF0000, a));
+            g.fill(0, h - eb, w, h, argb(0xFF0000, a));
+            g.fill(0, 0, eb, h, argb(0xFF0000, a));
+            g.fill(w - eb, 0, w, h, argb(0xFF0000, a));
+        }
+        if (t < 1700) {
+            double life = t < 1500 ? 0.9 : (1700 - t) / 200.0 * 0.9;
+            for (int i = 0; i < 6; i++) {
+                int y = (int) (h * (0.50 + 0.07 * i));
+                double flick = 0.7 + 0.3 * Math.sin(t / 40.0 + i);
+                g.fill(0, y, w, y + 2, argb(0xFF2020, fade * life * flick));
+            }
+            int sx = (int) ((t * 0.35) % w);
+            g.fill(sx, 0, sx + 3, h, argb(0xFF5050, fade * life * 0.3));
+        }
+
+        // shake the vault a little every time a bolt slams back
+        double sh = 0;
+        for (int i = 0; i < 8; i++) {
+            double bt = t - (1800 + 200.0 * i);
+            if (bt >= 0 && bt < 90) sh = 2.5 * Math.sin(bt * 0.8);
+        }
+        double cx = w * 0.20 + sh;
+        double cy = h * 0.68 + sh * 0.5;
+
+        double open = clamp01((t - 3600) / 1000.0);
+
+        // golden light rays from the open vault
+        if (t > 3600) {
+            double len = Math.hypot(w, h) * 0.6 * (1 - Math.pow(1 - clamp01((t - 3600) / 800.0), 3));
+            double ra = fade * 0.22 * (1 - 0.5 * clamp01((t - 6000) / 2000.0)) * (0.8 + 0.2 * Math.sin(t / 150.0));
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI * 2 / 12 + t / 1500.0;
+                for (double rr = Rv * 0.6; rr < len; rr += 10) {
+                    int sz = 3 + (int) (rr / 120);
+                    g.fill((int) (cx + Math.cos(a) * rr), (int) (cy + Math.sin(a) * rr),
+                        (int) (cx + Math.cos(a) * rr) + sz, (int) (cy + Math.sin(a) * rr) + sz, argb(0xFFD84A, ra));
+                }
+            }
+        }
+
+        // frame + the opening (dark until the door swings, then glowing gold)
+        disc(g, cx, cy, Rv * 1.12, 0x4A4F5A, fade);
+        disc(g, cx, cy, Rv * 1.02, 0x2B2F38, fade);
+        disc(g, cx, cy, Rv * 0.98, 0x0A0A10, fade);
+        if (open > 0) {
+            for (int k = 0; k < 6; k++) {
+                int[] ramp = {0xB8860B, 0xD9A515, 0xFFC83C, 0xFFD966, 0xFFE98A, 0xFFF6C0};
+                disc(g, cx, cy, Rv * 0.98 * (1 - k * 0.15), ramp[k], fade * open);
+            }
+        }
+
+        // cash cannon: bills shoot out of the vault and fall
+        if (t > 3800) {
+            Random rb = new Random(s.seed + 77);
+            double sc = h / 360.0;
+            int bw = Math.max(8, h / 36);
+            int bh = Math.max(4, bw / 2);
+            for (int i = 0; i < 70; i++) {
+                double ang = -(0.2 + rb.nextDouble() * 1.0);
+                double v = (300 + rb.nextDouble() * 300) * sc;
+                double grav = 380 * sc;
+                double tt = (t - (3800 + i * 50.0)) / 1000.0;
+                if (tt < 0 || tt > 4.5) continue;
+                double x = cx + Math.cos(ang) * v * tt;
+                double y = cy + Math.sin(ang) * v * tt + 0.5 * grav * tt * tt;
+                if (y > h + 20 || x > w + 20) continue;
+                int bwv = (int) (bw * (0.4 + 0.6 * Math.abs(Math.cos(tt * 7 + i))));
+                g.fill((int) x, (int) y, (int) x + bwv, (int) y + bh, argb(0x2E8B57, fade));
+                g.fill((int) x + 1, (int) y + 1, (int) x + Math.max(2, bwv - 1), (int) y + Math.max(2, bh - 1), argb(0x9BE8A8, fade * 0.8));
+            }
+        }
+
+        // the payer's face looks out of the vault
+        if (t > 4000) {
+            double fp = easeOutBack(clamp01((t - 4000) / 500.0));
+            int fs = (int) (Rv * 1.1 * fp);
+            if (fs >= 6) {
+                g.fill((int) cx - fs / 2 - 3, (int) cy - fs / 2 - 3, (int) cx + fs / 2 + 3, (int) cy + fs / 2 + 3, argb(0xFFD700, fade));
+                face(g, font, s.player, (int) cx - fs / 2, (int) cy - fs / 2, fs, fade, BG);
+            }
+        }
+
+        // the door: closed with spinning wheel + bolts, then swings open on its left hinge
+        double swing = clamp01((t - 3600) / 1000.0);
+        double sxDoor = t < 3600 ? 1.0 : Math.max(0.03, Math.cos(swing * Math.PI / 2 * 0.98));
+        double hinge = cx - Rv;
+        discSq(g, cx, cy, Rv * 0.95, sxDoor, hinge, 0x6E7480, fade);
+        discSq(g, cx, cy, Rv * 0.80, sxDoor, hinge, 0x8A909C, fade);
+        discSq(g, cx, cy, Rv * 0.55, sxDoor, hinge, 0x6E7480, fade);
+        discSq(g, cx, cy, Rv * 0.20, sxDoor, hinge, 0x3A3F48, fade);
+        if (t < 3600) {
+            int bu = Math.max(3, u * 2);
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 + Math.PI / 8;
+                double ret = clamp01((t - (1800 + 200.0 * i)) / 220.0);
+                double len = Rv * 0.20 * (1 - ret);
+                for (double rr = Rv * 0.95; rr < Rv * 0.95 + len; rr += bu) {
+                    int bx = (int) (cx + Math.cos(a) * rr);
+                    int by = (int) (cy + Math.sin(a) * rr);
+                    g.fill(bx - bu / 2, by - bu / 2, bx + bu / 2, by + bu / 2, argb(0xC8CED8, fade));
+                }
+            }
+            double dp = clamp01((t - 1500) / 1900.0);
+            double dial = dp < 1 ? (1 - Math.pow(1 - dp, 2)) * 6 * Math.PI : 6 * Math.PI;
+            for (int i = 0; i < 6; i++) {
+                double a = dial + i * Math.PI / 3;
+                for (double rr = Rv * 0.12; rr < Rv * 0.5; rr += 3) {
+                    int sx2 = (int) (cx + Math.cos(a) * rr);
+                    int sy2 = (int) (cy + Math.sin(a) * rr);
+                    g.fill(sx2 - 1, sy2 - 1, sx2 + 2, sy2 + 2, argb(0xE0C050, fade));
+                }
+                disc(g, cx + Math.cos(a) * Rv * 0.5, cy + Math.sin(a) * Rv * 0.5, Math.max(3, Rv * 0.07), 0xE0C050, fade);
+            }
+            disc(g, cx, cy, Rv * 0.12, 0xE0C050, fade);
+        }
+
+        // gold bar pyramid on the right, one bar every 120 ms
+        int bw = Math.max(16, h / 14);
+        int bh = bw * 2 / 5;
+        double px = w * 0.80;
+        double base = h * 0.93;
+        int idx = 0;
+        int rows = 6;
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < rows - r; c++) {
+                double lt = t - (4000 + idx * 120.0);
+                idx++;
+                if (lt < 0) continue;
+                int drop = (int) (Math.max(0, 1 - lt / 200.0) * h * 0.35);
+                int x = (int) (px - (rows - r) * bw / 2.0 + c * bw);
+                int y = (int) (base - (r + 1) * bh) - drop;
+                g.fill(x, y, x + bw - 1, y + bh - 1, argb(0xB8860B, fade));
+                g.fill(x + 1, y + 1, x + bw - 2, y + bh - 2, argb(0xFFD700, fade));
+                g.fill(x + 2, y + 1, x + bw / 2, y + 3, argb(0xFFF3A0, fade));
+            }
+        }
+        // crown jewel: the face on top of the pyramid
+        if (t > 6600) {
+            double cp = easeOutBack(clamp01((t - 6600) / 500.0));
+            int fs = (int) (h * 0.11 * cp);
+            if (fs >= 6) {
+                int fx = (int) px - fs / 2;
+                int fy = (int) (base - rows * bh) - fs - 6;
+                g.fill(fx - 3, fy - 3, fx + fs + 3, fy + fs + 3, argb(0xFFD700, fade));
+                face(g, font, s.player, fx, fy, fs, fade, BG);
+            }
+        }
+
+        // twinkling sparkles
+        if (t > 4000) {
+            Random rs = new Random(s.seed + 9);
+            for (int i = 0; i < 18; i++) {
+                double sxp = rs.nextDouble() < 0.5 ? w * (0.05 + 0.3 * rs.nextDouble()) : w * (0.62 + 0.35 * rs.nextDouble());
+                double syp = h * (0.45 + 0.5 * rs.nextDouble());
+                double tw = Math.max(0, Math.sin(t / 180.0 + i * 1.7));
+                int sz = (int) (2 + 5 * tw);
+                if (sz < 3) continue;
+                g.fill((int) sxp - sz, (int) syp, (int) sxp + sz + 1, (int) syp + 1, argb(0xFFFFFF, fade * tw));
+                g.fill((int) sxp, (int) syp - sz, (int) sxp + 1, (int) syp + sz + 1, argb(0xFFFFFF, fade * tw));
+            }
+        }
+
+        // status line
+        if (fade > 0.05) {
+            if (t < 3600) {
+                if (((int) (t / 250.0)) % 2 == 0) centered(g, font, "BREAKING IN...", w / 2.0, h * 0.90, 2.6f, argb(0xFF4040, fade));
+            } else if (t < 5200) {
+                centered(g, font, "ACCESS GRANTED", w / 2.0, h * 0.90, 2.6f, argb(0x55FF55, fade));
+            } else {
+                centered(g, font, "JACKPOT SECURED", w / 2.0, h * 0.90, 2.6f, argb(0xFFD700, fade));
+            }
+        }
+    }
+
+    /** Filled circle (scanlines). */
+    private static void disc(GuiGraphicsExtractor g, double cx, double cy, double r, int rgb, double alpha) {
+        discSq(g, cx, cy, r, 1.0, cx, rgb, alpha);
+    }
+
+    /** Filled circle squeezed horizontally by sx toward the hinge x (used for the swinging door). */
+    private static void discSq(GuiGraphicsExtractor g, double cx, double cy, double r, double sx, double hinge, int rgb, double alpha) {
+        if (r < 1) return;
+        int ri = (int) r;
+        for (int dy = -ri; dy <= ri; dy++) {
+            double half = Math.sqrt(Math.max(0, r * r - (double) dy * dy));
+            int left = (int) (hinge + (cx - half - hinge) * sx);
+            int right = (int) (hinge + (cx + half - hinge) * sx);
+            if (right <= left) right = left + 1;
+            g.fill(left, (int) cy + dy, right, (int) cy + dy + 1, argb(rgb, alpha));
         }
     }
 

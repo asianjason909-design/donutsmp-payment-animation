@@ -4,6 +4,11 @@
       "payanim:airhorn_double"
     ]
   },
+  "alarm_beep": {
+    "sounds": [
+      "payanim:alarm_beep"
+    ]
+  },
   "arp_up": {
     "sounds": [
       "payanim:arp_up"
@@ -22,6 +27,11 @@
   "cash": {
     "sounds": [
       "payanim:cash"
+    ]
+  },
+  "cash_blast": {
+    "sounds": [
+      "payanim:cash_blast"
     ]
   },
   "cheer_short": {
@@ -74,6 +84,11 @@
       "payanim:dj_scratch"
     ]
   },
+  "door_creak": {
+    "sounds": [
+      "payanim:door_creak"
+    ]
+  },
   "drum_roll": {
     "sounds": [
       "payanim:drum_roll"
@@ -97,6 +112,16 @@
   "firework_whistle": {
     "sounds": [
       "payanim:firework_whistle"
+    ]
+  },
+  "gears": {
+    "sounds": [
+      "payanim:gears"
+    ]
+  },
+  "gold_clink": {
+    "sounds": [
+      "payanim:gold_clink"
     ]
   },
   "gong": {
@@ -127,6 +152,11 @@
   "laser": {
     "sounds": [
       "payanim:laser"
+    ]
+  },
+  "laser_hum": {
+    "sounds": [
+      "payanim:laser_hum"
     ]
   },
   "magic_chime": {
@@ -164,6 +194,11 @@
       "payanim:rocket_ignite"
     ]
   },
+  "siren": {
+    "sounds": [
+      "payanim:siren"
+    ]
+  },
   "slot_bell": {
     "sounds": [
       "payanim:slot_bell"
@@ -194,6 +229,16 @@
       "payanim:star_twinkle"
     ]
   },
+  "steam_hiss": {
+    "sounds": [
+      "payanim:steam_hiss"
+    ]
+  },
+  "stinger": {
+    "sounds": [
+      "payanim:stinger"
+    ]
+  },
   "swoosh_short": {
     "sounds": [
       "payanim:swoosh_short"
@@ -207,6 +252,16 @@
   "tick": {
     "sounds": [
       "payanim:tick"
+    ]
+  },
+  "vault_clunk": {
+    "sounds": [
+      "payanim:vault_clunk"
+    ]
+  },
+  "vault_thud": {
+    "sounds": [
+      "payanim:vault_thud"
     ]
   },
   "whoosh": {

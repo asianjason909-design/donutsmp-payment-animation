@@ -10,6 +10,8 @@ import java.util.Locale;
 
 public class PayAnimClient implements ClientModInitializer {
     private static int testTier = -1;
+    // steps through every level, including the $500M vault show
+    private static final double[] TEST_AMOUNTS = {1.5e6, 1.5e7, 1.5e8, 5.0e8, 1.5e9, 1.5e10, 1.5e11, 1.0e12};
 
     @Override
     public void onInitializeClient() {
@@ -39,8 +41,8 @@ public class PayAnimClient implements ClientModInitializer {
             }
             double amount;
             if (first.isEmpty() || first.equalsIgnoreCase("next")) {
-                testTier = (testTier < 6 || testTier >= 12) ? 6 : testTier + 1;
-                amount = testTier == 12 ? 1.0e12 : Math.pow(10, testTier) * 1.5;
+                testTier = (testTier + 1) % TEST_AMOUNTS.length;
+                amount = TEST_AMOUNTS[testTier];
             } else {
                 Double v = PayParser.parseBare(first);
                 if (v == null) return false;
