@@ -8,7 +8,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import org.joml.Matrix3x2fStack;
 
@@ -16,6 +15,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -37,7 +37,8 @@ final class HudOverlay {
     private static final long[] DURATION = {5000, 7500, 7000, 7000, 10000};
     private static final long TOAST_MS = 4500;
 
-    private record Cue(long at, SoundEvent sound, float pitch) {}
+    private record Cue(long at, SoundEvent sound, float pitch, float vol) {}
+    private record Pending(long at, SoundEvent sound, float pitch, float vol) {}
 
     private static final class Show {
         final String player;
@@ -71,6 +72,7 @@ final class HudOverlay {
 
     private static final Deque<Show> QUEUE = new ArrayDeque<>();
     private static final List<Toast> TOASTS = new ArrayList<>();
+    private static final List<Pending> PENDING = new ArrayList<>();
     private static Show active;
 
     private HudOverlay() {}
@@ -93,22 +95,51 @@ final class HudOverlay {
     static void toast(String name, double amount) {
         if (TOASTS.size() >= 6) TOASTS.remove(0);
         TOASTS.add(new Toast(name, amount));
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && mc.player != null) {
-            mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                Sfx.get("coin"), SoundSource.PLAYERS, 1f, 1f, false);
+        // layered sounds: custom + Minecraft, more layers for bigger payments
+        later(0, Sfx.get("coin"), 1f, 1f);
+        later(0, Sfx.vanilla("entity.experience_orb.pickup"), 1.6f, 0.5f);
+        later(120, Sfx.vanilla("block.note_block.bell"), 1.5f, 0.5f);
+        if (amount >= 5e6) later(200, Sfx.get("sparkle"), 1.2f, 0.5f);
+        if (amount >= 1e7) {
+            later(220, Sfx.get("cash"), 1f, 0.7f);
+            later(260, Sfx.vanilla("block.amethyst_block.chime"), 1.3f, 0.6f);
         }
+        if (amount >= 3e7) {
+            later(400, Sfx.get("magic_chime"), 1f, 0.6f);
+            later(450, Sfx.vanilla("entity.player.levelup"), 1.2f, 0.5f);
+        }
+        if (amount >= 7e7) {
+            later(500, Sfx.get("coin_cascade"), 1f, 0.7f);
+            later(600, Sfx.vanilla("ui.toast.challenge_complete"), 1f, 0.6f);
+        }
+    }
+
+    private static void later(long delayMs, SoundEvent ev, float pitch, float vol) {
+        PENDING.add(new Pending(System.currentTimeMillis() + delayMs, ev, pitch, vol));
+    }
+
+    private static void playNow(Minecraft mc, SoundEvent ev, float pitch, float vol) {
+        mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+            ev, SoundSource.PLAYERS, vol, pitch, false);
     }
 
     static void tick(Minecraft mc) {
         if (mc.level == null || mc.player == null) {
             QUEUE.clear();
             TOASTS.clear();
+            PENDING.clear();
             active = null;
             return;
         }
         long now = System.currentTimeMillis();
         TOASTS.removeIf(t -> now - t.start >= TOAST_MS);
+        for (Iterator<Pending> it = PENDING.iterator(); it.hasNext(); ) {
+            Pending p = it.next();
+            if (p.at() <= now) {
+                playNow(mc, p.sound(), p.pitch(), p.vol());
+                it.remove();
+            }
+        }
         if (active != null && now - active.start >= DURATION[active.level]) active = null;
         if (active == null && !QUEUE.isEmpty()) {
             active = QUEUE.poll();
@@ -118,76 +149,189 @@ final class HudOverlay {
             long t = now - active.start;
             while (active.nextCue < active.cues.length && active.cues[active.nextCue].at() <= t) {
                 Cue c = active.cues[active.nextCue++];
-                mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                    c.sound(), SoundSource.PLAYERS, 1f, c.pitch(), false);
+                playNow(mc, c.sound(), c.pitch(), c.vol());
             }
         }
     }
 
-    private static void add(List<Cue> l, long at, String name, float pitch) {
-        l.add(new Cue(at, Sfx.get(name), pitch));
+    /** custom sound from assets/payanim/sounds */
+    private static void cs(List<Cue> l, long at, String name, float pitch, float vol) {
+        l.add(new Cue(Math.max(0, at), Sfx.get(name), pitch, vol));
     }
 
-    private static void addVanilla(List<Cue> l, long at, SoundEvent ev, float pitch) {
-        l.add(new Cue(at, ev, pitch));
+    /** normal Minecraft sound by id */
+    private static void vn(List<Cue> l, long at, String id, float pitch, float vol) {
+        l.add(new Cue(Math.max(0, at), Sfx.vanilla(id), pitch, vol));
     }
 
     private static Cue[] cues(int level) {
         List<Cue> l = new ArrayList<>();
         switch (level) {
-            case 0 -> { // $100M prize wheel: whoosh, horn, then wheel ticks slowing down
-                add(l, 0, "whoosh", 1f);
-                add(l, 150, "horn", 0.9f);
-                add(l, 600, "sparkle", 1f);
+            case 0 -> { // $100M prize wheel
+                cs(l, 0, "whoosh", 0.9f, 0.8f);
+                vn(l, 0, "block.beacon.activate", 1.2f, 0.6f);
+                cs(l, 100, "drum_roll", 1f, 0.7f);
+                cs(l, 150, "horn", 0.9f, 0.6f);
+                vn(l, 300, "entity.firework_rocket.launch", 1f, 0.7f);
+                cs(l, 600, "sparkle_up", 1f, 0.7f);
+                vn(l, 700, "ui.toast.in", 1f, 0.6f);
                 long[] ticks = {900, 1000, 1100, 1230, 1380, 1560, 1780, 2050, 2400, 2850, 3400};
-                for (long tk : ticks) add(l, tk, "tick", 0.9f);
-                add(l, 3600, "cash", 1f);
+                for (int i = 0; i < ticks.length; i++) {
+                    cs(l, ticks[i], "tick", 1.0f - i * 0.03f, 0.9f);
+                    vn(l, ticks[i], "block.note_block.hat", 1.4f, 0.35f);
+                    if (i % 2 == 0) vn(l, ticks[i], "block.note_block.bit", 0.8f + i * 0.07f, 0.3f);
+                }
+                cs(l, 3500, "cymbal", 1f, 0.7f);
+                cs(l, 3500, "kick", 1f, 0.9f);
+                vn(l, 3500, "entity.player.levelup", 1f, 0.8f);
+                cs(l, 3600, "tada", 1f, 0.8f);
+                vn(l, 3600, "entity.firework_rocket.twinkle", 1f, 0.8f);
+                cs(l, 3700, "cheer_short", 1f, 0.7f);
+                vn(l, 3700, "entity.villager.celebrate", 1f, 0.8f);
+                cs(l, 3800, "coin_cascade", 1f, 0.8f);
+                vn(l, 3800, "entity.firework_rocket.twinkle", 1.2f, 0.8f);
+                vn(l, 4000, "entity.firework_rocket.twinkle", 1.4f, 0.8f);
+                cs(l, 4200, "cash", 1f, 0.7f);
             }
-            case 1 -> { // $1B rocket carrying the payer, fireworks around it
-                add(l, 0, "horn", 1f);
-                add(l, 300, "rocket", 1f);
-                add(l, 400, "whoosh", 0.9f);
-                for (int k = 0; k < 6; k++) add(l, 1500 + k * 900L, "firework", 1f + (k % 2) * 0.1f);
-                add(l, 3000, "sparkle", 1f);
-                add(l, 5200, "chime_up", 1f);
+            case 1 -> { // $1B rocket with the payer on board
+                cs(l, 0, "horn", 1f, 0.6f);
+                cs(l, 250, "rocket_ignite", 1f, 0.9f);
+                cs(l, 300, "rocket", 1f, 0.8f);
+                cs(l, 400, "whoosh_long", 0.9f, 0.6f);
+                vn(l, 300, "entity.firework_rocket.launch", 0.8f, 0.8f);
+                vn(l, 500, "entity.firework_rocket.launch", 0.9f, 0.7f);
+                vn(l, 700, "entity.firework_rocket.launch", 1.0f, 0.6f);
+                vn(l, 300, "entity.generic.explode", 0.5f, 0.5f);
+                cs(l, 2500, "engine_loop", 1f, 0.5f);
+                cs(l, 2700, "arp_up", 1f, 0.7f);
+                cs(l, 3200, "star_twinkle", 1f, 0.7f);
+                for (int k = 0; k < 6; k++) {
+                    long b = 1500 + k * 900L;
+                    cs(l, b - 420, "firework_whistle", 0.9f + 0.05f * k, 0.6f);
+                    cs(l, b, "firework_boom", 1f, 0.9f);
+                    vn(l, b, (k % 2 == 0) ? "entity.firework_rocket.large_blast" : "entity.firework_rocket.blast", 1f, 0.8f);
+                    cs(l, b + 120, "crackle_long", 1f, 0.5f);
+                    vn(l, b + 150, "entity.firework_rocket.twinkle", 1.1f, 0.6f);
+                }
+                cs(l, 4000, "magic_chime", 1f, 0.7f);
+                cs(l, 4500, "engine_loop", 1f, 0.4f);
+                cs(l, 5200, "chime_up", 1f, 0.7f);
+                vn(l, 5200, "entity.player.levelup", 1f, 0.8f);
+                cs(l, 5800, "cheer_short", 1f, 0.7f);
+                cs(l, 6000, "tada", 1f, 0.7f);
+                vn(l, 6000, "entity.villager.celebrate", 1f, 0.7f);
             }
             case 2 -> { // $10B slot machine
-                add(l, 0, "chime_up", 1f);
-                add(l, 300, "slot_spin", 1f);
-                add(l, 1500, "slot_spin", 1f);
-                add(l, 1800, "slot_stop", 1f);
-                add(l, 2500, "slot_stop", 1.15f);
-                add(l, 3200, "slot_stop", 1.3f);
-                add(l, 3900, "jackpot", 1f);
-                add(l, 3900, "horn", 1f);
-                for (int i = 0; i < 5; i++) add(l, 4300 + i * 150L, "coin", 0.9f + i * 0.1f);
+                cs(l, 0, "power_up", 1f, 0.8f);
+                vn(l, 0, "block.note_block.pling", 0.8f, 0.7f);
+                vn(l, 100, "block.note_block.pling", 1.0f, 0.7f);
+                vn(l, 200, "block.note_block.pling", 1.26f, 0.7f);
+                vn(l, 300, "block.note_block.pling", 1.5f, 0.7f);
+                cs(l, 300, "slot_spin", 1f, 0.8f);
+                cs(l, 1500, "slot_spin", 1f, 0.8f);
+                for (int i = 0; i < 22; i++) {
+                    vn(l, 320 + i * 120L, (i % 2 == 0) ? "block.note_block.bit" : "block.note_block.hat",
+                        1.0f + 0.5f * (float) Math.sin(i * 0.6), 0.25f);
+                }
+                long[] locks = {1800, 2500, 3200};
+                float[] pit = {1f, 1.15f, 1.3f};
+                float[] bell = {1.0f, 1.26f, 1.5f};
+                for (int i = 0; i < 3; i++) {
+                    cs(l, locks[i], "slot_stop", pit[i], 0.9f);
+                    vn(l, locks[i], "block.chest.close", 1f, 0.6f);
+                    vn(l, locks[i], "block.note_block.bell", bell[i], 0.8f);
+                }
+                cs(l, 3900, "jackpot", 1f, 0.9f);
+                cs(l, 3900, "cymbal", 1f, 0.7f);
+                cs(l, 3900, "horn", 1f, 0.6f);
+                cs(l, 3900, "kick", 1f, 0.9f);
+                vn(l, 3900, "entity.player.levelup", 1f, 0.9f);
+                vn(l, 3900, "ui.toast.challenge_complete", 1f, 0.8f);
+                vn(l, 3900, "entity.firework_rocket.large_blast", 1f, 0.8f);
+                vn(l, 4100, "entity.firework_rocket.large_blast", 1.1f, 0.8f);
+                vn(l, 4300, "entity.firework_rocket.large_blast", 0.9f, 0.8f);
+                cs(l, 4200, "coin_cascade", 1f, 0.9f);
+                for (int i = 0; i < 6; i++) cs(l, 4300 + i * 150L, "coin", 0.9f + i * 0.1f, 0.8f);
+                cs(l, 4400, "cheer_short", 1f, 0.7f);
+                vn(l, 4400, "entity.villager.celebrate", 1f, 0.8f);
+                for (int i = 0; i < 6; i++) cs(l, 4300 + i * 400L, "slot_bell", 1f, 0.5f);
+                cs(l, 5500, "magic_chime", 1f, 0.6f);
+                cs(l, 6200, "tada", 1f, 0.7f);
             }
             case 3 -> { // $100B coin storm
-                add(l, 0, "cash", 1f);
-                add(l, 100, "whoosh", 0.9f);
+                cs(l, 0, "cash", 1f, 0.8f);
+                cs(l, 0, "boom", 1.2f, 0.4f);
+                vn(l, 0, "block.anvil.land", 0.6f, 0.6f);
+                cs(l, 100, "whoosh", 0.9f, 0.7f);
+                cs(l, 0, "coin_cascade", 1f, 0.9f);
+                cs(l, 2000, "coin_cascade", 1.1f, 0.9f);
+                cs(l, 4000, "coin_cascade", 0.9f, 0.9f);
+                cs(l, 600, "money_counter", 1f, 0.7f);
                 float[] pit = {1f, 1.25f, 0.9f, 1.5f, 1.1f, 1.35f, 0.95f, 1.6f, 1.2f, 1.45f, 1.05f, 1.3f};
-                for (int i = 0; i < pit.length; i++) add(l, 300 + i * 260L, "coin", pit[i]);
-                add(l, 1200, "crowd", 1f);
-                add(l, 3500, "chime_up", 1f);
-                add(l, 4500, "sparkle", 1f);
+                for (int i = 0; i < pit.length; i++) {
+                    cs(l, 300 + i * 260L, "coin", pit[i], 0.8f);
+                    vn(l, 360 + i * 260L, "entity.experience_orb.pickup", pit[i], 0.5f);
+                }
+                cs(l, 1200, "crowd", 1f, 0.8f);
+                for (int k = 0; k < 5; k++) { // every time the big coin flips edge-on
+                    long ft = 660 + k * 1319L;
+                    cs(l, ft, "swoosh_short", 1f, 0.6f);
+                    vn(l, ft, "block.note_block.chime", 1.2f, 0.6f);
+                    vn(l, ft, "block.amethyst_block.chime", 1.3f, 0.6f);
+                }
+                for (int k = 1; k <= 6; k++) vn(l, k * 1000L, "entity.experience_orb.pickup", 0.8f + 0.15f * k, 0.5f);
+                cs(l, 3500, "chime_up", 1f, 0.7f);
+                vn(l, 3500, "ui.toast.challenge_complete", 1f, 0.8f);
+                cs(l, 4500, "sparkle_up", 1f, 0.7f);
+                cs(l, 5000, "cheer_short", 1f, 0.7f);
+                cs(l, 5500, "tada", 1f, 0.8f);
+                vn(l, 5500, "entity.villager.yes", 1f, 0.8f);
             }
-            default -> { // $1T galaxy: boom, riser, choir, a boom on every lightning bolt
-                add(l, 0, "boom", 1f);
-                add(l, 100, "riser", 1f);
-                add(l, 200, "choir", 1f);
+            default -> { // $1T galaxy
+                cs(l, 0, "boom", 1f, 1f);
+                cs(l, 0, "impact_hit", 1f, 0.9f);
+                cs(l, 0, "cymbal", 1f, 0.6f);
+                vn(l, 0, "entity.wither.spawn", 0.8f, 0.8f);
+                vn(l, 0, "entity.generic.explode", 0.6f, 0.8f);
+                cs(l, 100, "riser", 1f, 0.9f);
+                cs(l, 200, "choir", 1f, 0.8f);
+                vn(l, 300, "block.beacon.activate", 0.6f, 0.7f);
+                vn(l, 400, "entity.ender_dragon.growl", 1f, 0.8f);
+                for (int k = 0; k < 5; k++) cs(l, k * 1800L, "whoosh_long", 1f, 0.4f);
                 long[] bolts = {1700, 3400, 5100, 6800, 8500};
                 for (int i = 0; i < bolts.length; i++) {
-                    add(l, bolts[i], "boom", 0.9f + (i % 3) * 0.1f);
-                    addVanilla(l, bolts[i], SoundEvents.LIGHTNING_BOLT_THUNDER, 1f);
+                    long b = bolts[i];
+                    if (i > 0) cs(l, b - 1700, "reverse_cymbal", 1f, 0.5f);
+                    cs(l, b - 30, "zap", 1f, 0.8f);
+                    cs(l, b, "boom", 0.9f + 0.1f * (i % 3), 0.9f);
+                    vn(l, b, "entity.lightning_bolt.thunder", 1f, 1f);
+                    vn(l, b + 20, "entity.lightning_bolt.impact", 1f, 0.8f);
+                    cs(l, b + 150, "laser", 1f, 0.4f);
                 }
-                add(l, 2500, "sparkle", 1f);
-                add(l, 4200, "sparkle", 1.1f);
-                add(l, 5900, "sparkle", 1.2f);
-                add(l, 3400, "horn", 1f);
-                add(l, 8500, "horn", 1.1f);
-                add(l, 8800, "jackpot", 1f);
-                add(l, 8800, "crowd", 1f);
-                addVanilla(l, 8800, SoundEvents.ENDER_DRAGON_DEATH, 1f);
+                cs(l, 2000, "arp_up", 1f, 0.7f);
+                cs(l, 4500, "arp_up", 1.1f, 0.7f);
+                cs(l, 7000, "arp_up", 1.2f, 0.7f);
+                cs(l, 2500, "sparkle_up", 1f, 0.7f);
+                cs(l, 4200, "sparkle_up", 1.1f, 0.7f);
+                cs(l, 5900, "sparkle_up", 1.2f, 0.7f);
+                cs(l, 3400, "bell_toll", 1f, 0.8f);
+                cs(l, 3400, "wobble", 1f, 0.7f);
+                cs(l, 3400, "horn", 1f, 0.6f);
+                cs(l, 5100, "dj_scratch", 1f, 0.6f);
+                cs(l, 6800, "gong", 1f, 0.8f);
+                cs(l, 8500, "airhorn_double", 1f, 0.8f);
+                // finale
+                cs(l, 8800, "tada", 1f, 0.9f);
+                cs(l, 8800, "jackpot", 1f, 0.9f);
+                cs(l, 8800, "crowd", 1f, 0.9f);
+                cs(l, 8800, "cymbal", 1f, 0.7f);
+                cs(l, 8800, "kick", 1f, 1f);
+                cs(l, 8900, "cheer_short", 1f, 0.8f);
+                cs(l, 9000, "coin_cascade", 1f, 0.9f);
+                vn(l, 8800, "entity.ender_dragon.death", 1f, 0.9f);
+                vn(l, 8800, "item.totem.use", 1f, 0.8f);
+                vn(l, 8800, "entity.player.levelup", 1f, 0.9f);
+                for (int i = 0; i < 4; i++) vn(l, 8800 + i * 200L, "entity.firework_rocket.large_blast", 0.9f + 0.1f * i, 0.9f);
             }
         }
         l.sort(Comparator.comparingLong(Cue::at));
