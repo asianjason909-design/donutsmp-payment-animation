@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -142,13 +143,12 @@ final class HudOverlay {
                 for (long tk : ticks) add(l, tk, "tick", 0.9f);
                 add(l, 3600, "cash", 1f);
             }
-            case 1 -> { // $1B rockets
+            case 1 -> { // $1B rocket carrying the payer, fireworks around it
                 add(l, 0, "horn", 1f);
-                for (int k = 0; k < 6; k++) {
-                    add(l, k * 1200L, "rocket", 1f);
-                    add(l, k * 1200L + 800, "firework", 1f + (k % 2) * 0.1f);
-                }
-                add(l, 4000, "sparkle", 1f);
+                add(l, 300, "rocket", 1f);
+                add(l, 400, "whoosh", 0.9f);
+                for (int k = 0; k < 6; k++) add(l, 1500 + k * 900L, "firework", 1f + (k % 2) * 0.1f);
+                add(l, 3000, "sparkle", 1f);
                 add(l, 5200, "chime_up", 1f);
             }
             case 2 -> { // $10B slot machine
@@ -219,7 +219,7 @@ final class HudOverlay {
         switch (lv) {
             case 0 -> sceneWheel(g, font, w, h, t, fade, accent, s);
             case 1 -> sceneRocket(g, font, w, h, t, fade, s);
-            case 2 -> sceneSlots(g, font, w, h, t, fade, accent);
+            case 2 -> sceneSlots(g, font, w, h, t, fade, accent, s);
             case 3 -> sceneCoins(g, font, w, h, t, fade, s);
             default -> sceneGalaxy(g, font, w, h, t, fade, accent, s);
         }
@@ -257,11 +257,11 @@ final class HudOverlay {
         }
     }
 
-    // ------------------------------------------------ level 0: $100M prize wheel
+    // ------------------------------------------------ level 0: $100M prize wheel (face in the middle)
     private static void sceneWheel(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, int accent, Show s) {
         marquee(g, w, h, t, fade, accent);
         double radius = Math.min(h * 0.24, w * 0.13);
-        wheel(g, w * 0.17, h * 0.64, radius, t, fade, 1.0);
+        wheel(g, font, s.player, w * 0.17, h * 0.64, radius, t, fade, 1.0);
         confetti(g, w, h, t, fade, s.seed, 45);
         if (fade > 0.05 && t > 900) {
             String[] words = {"WHEEL", "OF", "MONEY!"};
@@ -272,7 +272,114 @@ final class HudOverlay {
         }
     }
 
-    // ------------------------------------------------ level 1: $1B coin storm
+    // ------------------------------------------------ level 1: $1B "to the moon" - the payer rides the rocket
+    private static void sceneRocket(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
+        // fireworks bursting around the rocket
+        for (int k = 0; k < 6; k++) {
+            double bt = t - (1500 + k * 900.0);
+            if (bt < 0 || bt >= 1100) continue;
+            Random r = new Random(s.seed + k * 31L);
+            double bx = w * (0.10 + 0.80 * r.nextDouble());
+            double by = h * (0.62 + 0.20 * r.nextDouble());
+            int col = hsv(r.nextFloat(), 0.7f, 1f);
+            double p = bt / 1100.0;
+            double al = (1 - p) * fade;
+            for (int ring = 0; ring < 2; ring++) {
+                double rad = (ring == 0 ? 1.0 : 0.6) * (10 + 75 * p);
+                int n = ring == 0 ? 32 : 20;
+                for (int i = 0; i < n; i++) {
+                    double a = i * Math.PI * 2 / n + ring * 0.3;
+                    int x = (int) (bx + Math.cos(a) * rad);
+                    int y = (int) (by + Math.sin(a) * rad);
+                    g.fill(x, y, x + 4, y + 4, argb(ring == 0 ? col : 0xFFFFFF, al));
+                }
+            }
+        }
+
+        // the big rocket lifts off from below the screen and hovers
+        int u = Math.max(3, h / 90);
+        double ground = h + 14 * u;
+        double apex = h * 0.72;
+        double p = clamp01((t - 300) / 2400.0);
+        double ease = 1 - Math.pow(1 - p, 3);
+        double cy = ground - (ground - apex) * ease;
+        double cx = w / 2.0;
+        if (p < 1.0) cx += Math.sin(t / 20.0) * u * 0.4 * (1 - p);
+        else cy += Math.sin(t / 260.0) * u * 0.4;
+        drawRocket(g, font, s.player, (int) cx, (int) cy, u, t, fade);
+
+        if (fade > 0.05 && t > 900) {
+            float sc = (float) (2.6 + Math.sin(t / 130.0) * 0.2);
+            centered(g, font, "TO THE", w * 0.20, h * 0.66, sc, argb(0xFF7A1A, fade));
+            centered(g, font, "MOON!", w * 0.20, h * 0.78, sc, argb(0xFFFFFF, fade));
+            centered(g, font, "TO THE", w * 0.80, h * 0.66, sc, argb(0xFF7A1A, fade));
+            centered(g, font, "MOON!", w * 0.80, h * 0.78, sc, argb(0xFFFFFF, fade));
+        }
+    }
+
+    private static void drawRocket(GuiGraphicsExtractor g, Font font, String player, int x, int y, int u, double t, double fade) {
+        double flame = (6 + Math.sin(t / 45.0) * 1.5 + Math.sin(t / 23.0)) * u;
+        // smoke trail
+        for (int j = 0; j < 14; j++) {
+            double yy = y + 11 * u + flame + j * 1.4 * u;
+            double xx = x + Math.sin(j * 1.3 + t / 200.0) * u * (0.5 + j * 0.15);
+            int sz = (int) (u * (1.2 + j * 0.25));
+            g.fill((int) xx - sz / 2, (int) yy, (int) xx + sz / 2, (int) yy + sz,
+                argb(0xC8C8D0, fade * (1 - j / 14.0) * 0.5));
+        }
+        // flame
+        g.fill(x - 2 * u, y + 11 * u, x + 2 * u, y + 11 * u + (int) flame, argb(0xFF8A1A, fade));
+        g.fill(x - u, y + 11 * u, x + u, y + 11 * u + (int) (flame * 0.6), argb(0xFFE060, fade));
+        // fins + nozzle
+        g.fill(x - 8 * u, y + 3 * u, x - 5 * u, y + 11 * u, argb(0xE53935, fade));
+        g.fill(x + 5 * u, y + 3 * u, x + 8 * u, y + 11 * u, argb(0xE53935, fade));
+        g.fill(x - 3 * u, y + 9 * u, x + 3 * u, y + 11 * u, argb(0x666670, fade));
+        // body + shading + red band
+        g.fill(x - 5 * u, y - 9 * u, x + 5 * u, y + 9 * u, argb(0xF2F2F2, fade));
+        g.fill(x + 2 * u, y - 9 * u, x + 5 * u, y + 9 * u, argb(0xD0D0D8, fade));
+        g.fill(x - 5 * u, y + 5 * u, x + 5 * u, y + 7 * u, argb(0xE53935, fade));
+        // nose cone
+        for (int r = 0; r < 7; r++) {
+            int half = (int) (5 * u * (1 - r / 7.0));
+            g.fill(x - half, y - 9 * u - (r + 1) * u, x + half, y - 9 * u - r * u, argb(0xE53935, fade));
+        }
+        // porthole with the payer's face inside
+        int fr = Math.max(1, u / 2);
+        g.fill(x - 4 * u - fr, y - 7 * u - fr, x + 4 * u + fr, y + u + fr, argb(0x555560, fade));
+        g.fill(x - 4 * u, y - 7 * u, x + 4 * u, y + u, argb(0x14233B, fade));
+        face(g, font, player, x - 3 * u, y - 6 * u, 6 * u, fade, 0x0B0616);
+    }
+
+    // ------------------------------------------------ level 2: $10B slot machine - the reels land on the payer's face
+    private static void sceneSlots(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, int accent, Show s) {
+        marquee(g, w, h, t, fade, accent);
+        int reelW = (int) Math.min(w * 0.10, 64);
+        int reelH = (int) (reelW * 1.25);
+        int gap = Math.max(4, reelW / 6);
+        int total = reelW * 3 + gap * 2;
+        int x0 = w / 2 - total / 2;
+        int y0 = (int) (h * 0.70) - reelH / 2;
+        String[] sym = {"7", "$", STAR, "M", "FACE"};
+        for (int i = 0; i < 3; i++) {
+            int rx = x0 + i * (reelW + gap);
+            long lock = 1800 + i * 700L;
+            boolean locked = t >= lock;
+            g.fill(rx - 3, y0 - 3, rx + reelW + 3, y0 + reelH + 3, argb(locked ? 0xFFD700 : accent, fade));
+            g.fill(rx, y0, rx + reelW, y0 + reelH, argb(0x120A24, fade));
+            String text = locked ? "FACE" : sym[((int) (t / 70.0) + i * 2) % sym.length];
+            if (text.equals("FACE")) {
+                int fs = (int) (reelW * 0.72);
+                face(g, font, s.player, rx + (reelW - fs) / 2, y0 + (reelH - fs) / 2, fs, fade, 0x120A24);
+            } else {
+                centered(g, font, text, rx + reelW / 2.0, y0 + reelH / 2.0, reelW / 16f, argb(0xFFFFFF, fade));
+            }
+        }
+        if (t > 3900 && fade > 0.05 && ((int) (t / 200.0)) % 2 == 0) {
+            centered(g, font, "JACKPOT!!!", w / 2.0, h * 0.91, 3.2f, argb(0xFFD700, fade));
+        }
+    }
+
+    // ------------------------------------------------ level 3: $100B coin storm + giant spinning face coin
     private static void sceneCoins(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
         for (int i = 0; i < 12; i++) {
             g.fill(0, h - i * 6 - 6, w, h - i * 6, argb(0xFFB000, fade * 0.045 * (12 - i)));
@@ -290,92 +397,48 @@ final class HudOverlay {
             g.fill(x + 1, y + 1, x + sz - 1, y + sz - 1, argb(0xFFD700, fade));
             g.fill(x + 2, y + 2, x + sz / 2, y + sz / 2, argb(0xFFF3A0, fade * 0.9));
         }
+        // a few falling face-coins
+        Random r2 = new Random(s.seed + 5);
+        for (int i = 0; i < 7; i++) {
+            double x0 = r2.nextDouble();
+            double sp = 0.18 + r2.nextDouble() * 0.2;
+            double ph = r2.nextDouble();
+            double yy = (t / 1000.0 * sp + ph) % 1.0;
+            int y = (int) (yy * (h + 40) - 20);
+            int x = (int) (x0 * w + Math.sin(t / 400.0 + ph * 6.28) * 14);
+            g.fill(x - 2, y - 2, x + 16, y + 16, argb(0xFFD700, fade));
+            face(g, font, s.player, x, y, 14, fade, 0x0B0616);
+        }
+        // giant gold coin spinning on its edge, payer's face on it
+        double cr = Math.min(h * 0.17, w * 0.10);
+        double sx = Math.abs(Math.cos(t / 420.0));
+        double ccx = w / 2.0, ccy = h * 0.74;
+        for (int dy = (int) -cr; dy <= cr; dy++) {
+            double half = Math.sqrt(Math.max(0, cr * cr - dy * dy)) * sx;
+            g.fill((int) (ccx - half), (int) ccy + dy, (int) (ccx + half) + 1, (int) ccy + dy + 1, argb(0xB8860B, fade));
+            double inner = Math.sqrt(Math.max(0, (cr - 4) * (cr - 4) - dy * dy)) * sx;
+            g.fill((int) (ccx - inner), (int) ccy + dy, (int) (ccx + inner) + 1, (int) ccy + dy + 1, argb(0xFFD700, fade));
+        }
+        if (sx > 0.18) {
+            int fs = (int) (cr * 1.15);
+            Matrix3x2fStack m = g.pose();
+            m.pushMatrix();
+            m.translate((float) ccx, (float) ccy);
+            m.scale((float) sx, 1f);
+            face(g, font, s.player, -fs / 2, -fs / 2, fs, fade, 0xFFD700);
+            m.popMatrix();
+        }
         if (fade > 0.05 && t > 900) {
-            double pulse = 3.0 + Math.sin(t / 150.0) * 0.25;
-            centered(g, font, "$ MONEY STORM $", w / 2.0, h * 0.84, (float) pulse, argb(0xFFD700, fade));
+            double pulse = 2.6 + Math.sin(t / 150.0) * 0.25;
+            centered(g, font, "$ MONEY STORM $", w * 0.22, h * 0.80, (float) pulse, argb(0xFFD700, fade));
+            centered(g, font, "$ MONEY STORM $", w * 0.78, h * 0.80, (float) pulse, argb(0xFFD700, fade));
         }
     }
 
-    // ------------------------------------------------ level 2: $10B slot machine
-    private static void sceneSlots(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, int accent) {
-        marquee(g, w, h, t, fade, accent);
-        int reelW = (int) Math.min(w * 0.10, 64);
-        int reelH = (int) (reelW * 1.25);
-        int gap = Math.max(4, reelW / 6);
-        int total = reelW * 3 + gap * 2;
-        int x0 = w / 2 - total / 2;
-        int y0 = (int) (h * 0.70) - reelH / 2;
-        String[] sym = {"7", "$", STAR, "M", "B"};
-        for (int i = 0; i < 3; i++) {
-            int rx = x0 + i * (reelW + gap);
-            long lock = 1800 + i * 700L;
-            boolean locked = t >= lock;
-            g.fill(rx - 3, y0 - 3, rx + reelW + 3, y0 + reelH + 3, argb(locked ? 0xFFD700 : accent, fade));
-            g.fill(rx, y0, rx + reelW, y0 + reelH, argb(0x120A24, fade));
-            String text = locked ? "7" : sym[((int) (t / 70.0) + i * 2) % sym.length];
-            centered(g, font, text, rx + reelW / 2.0, y0 + reelH / 2.0, reelW / 16f,
-                argb(locked ? 0xFFD700 : 0xFFFFFF, fade));
-        }
-        if (t > 3900 && fade > 0.05 && ((int) (t / 200.0)) % 2 == 0) {
-            centered(g, font, "JACKPOT!!!", w / 2.0, h * 0.91, 3.2f, argb(0xFFD700, fade));
-        }
-    }
-
-    // ------------------------------------------------ level 3: $100B rocket + fireworks
-    private static void sceneRocket(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
-        for (int k = 0; k < 6; k++) {
-            double lt = t - k * 1200.0;
-            if (lt < 0) continue;
-            Random r = new Random(s.seed + k * 31L);
-            double rx = w * (0.10 + 0.80 * r.nextDouble());
-            double apexY = h * (0.64 + 0.18 * r.nextDouble());
-            int col = hsv(r.nextFloat(), 0.7f, 1f);
-            double rise = 800.0;
-            if (lt < rise) {
-                double p = lt / rise;
-                double ry = (h + 10) - ((h + 10) - apexY) * (1 - (1 - p) * (1 - p));
-                int x = (int) rx;
-                int y = (int) ry;
-                for (int j = 0; j < 9; j++) {
-                    g.fill(x - 1, y + 16 + j * 5, x + 1, y + 18 + j * 5, argb(0xFFB020, fade * (1 - j / 9.0)));
-                }
-                g.fill(x - 3, y, x + 3, y + 14, argb(0xFFFFFF, fade));
-                g.fill(x - 2, y - 3, x + 2, y, argb(0xFF3030, fade));
-                g.fill(x - 1, y - 5, x + 1, y - 3, argb(0xFF3030, fade));
-                g.fill(x - 6, y + 8, x - 3, y + 14, argb(0xFF3030, fade));
-                g.fill(x + 3, y + 8, x + 6, y + 14, argb(0xFF3030, fade));
-                g.fill(x - 1, y + 4, x + 1, y + 7, argb(0x55AAFF, fade));
-                int fl = 6 + ((int) (lt / 60.0) % 3) * 3;
-                g.fill(x - 2, y + 14, x + 2, y + 14 + fl, argb(0xFF9A1A, fade));
-                g.fill(x - 1, y + 14, x + 1, y + 14 + fl / 2, argb(0xFFE060, fade));
-            } else {
-                double bt = lt - rise;
-                if (bt < 1100) {
-                    double p = bt / 1100.0;
-                    double al = (1 - p) * fade;
-                    for (int ring = 0; ring < 2; ring++) {
-                        double rad = (ring == 0 ? 1.0 : 0.6) * (10 + 75 * p);
-                        int n = ring == 0 ? 32 : 20;
-                        for (int i = 0; i < n; i++) {
-                            double a = i * Math.PI * 2 / n + ring * 0.3;
-                            int x = (int) (rx + Math.cos(a) * rad);
-                            int y = (int) (apexY + Math.sin(a) * rad);
-                            g.fill(x, y, x + 4, y + 4, argb(ring == 0 ? col : 0xFFFFFF, al));
-                        }
-                    }
-                }
-            }
-        }
-        if (fade > 0.05 && t > 700) {
-            centered(g, font, "TO THE MOON!", w / 2.0, h * 0.58, (float) (2.6 + Math.sin(t / 130.0) * 0.2),
-                argb(0xFF7A1A, fade));
-        }
-    }
-
-    // ------------------------------------------------ level 4: $1T galaxy + lightning
+    // ------------------------------------------------ level 4: $1T the payer becomes the center of a galaxy
     private static void sceneGalaxy(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, int accent, Show s) {
         if (t < 350) g.fill(0, 0, w, h, argb(0xFFFFFF, 0.7 * (1 - t / 350.0)));
-        double cx = w / 2.0, cy = h * 0.52;
+        double cx = w / 2.0, cy = h * 0.66;
         double grow = clamp01(t / 1500.0);
         double maxR = Math.hypot(w, h) * 0.5 * grow;
         double spin = t / 2600.0;
@@ -390,8 +453,27 @@ final class HudOverlay {
                 }
             }
         }
-        g.fill((int) cx - 8, (int) cy - 8, (int) cx + 8, (int) cy + 8, argb(0xFFFFFF, fade));
         shockwaves(g, w, h, cx, cy, t, fade, accent);
+
+        // glowing aura + the payer's face as the star at the center
+        int fs = (int) (h * 0.14);
+        double pulse = Math.sin(t / 220.0) * 4;
+        for (int i = 0; i < 5; i++) {
+            int sz = (int) (fs / 2 + 8 + i * 9 + pulse);
+            g.fill((int) cx - sz, (int) cy - sz, (int) cx + sz, (int) cy + sz, argb(accent, fade * 0.10));
+        }
+        g.fill((int) cx - fs / 2 - 3, (int) cy - fs / 2 - 3, (int) cx + fs / 2 + 3, (int) cy + fs / 2 + 3, argb(0xFFFFFF, fade));
+        face(g, font, s.player, (int) cx - fs / 2, (int) cy - fs / 2, fs, fade, 0x0B0616);
+
+        // five more faces orbiting like planets
+        for (int i = 0; i < 5; i++) {
+            double a = t / 900.0 + i * Math.PI * 2 / 5;
+            int px = (int) (cx + Math.cos(a) * fs * 1.9);
+            int py = (int) (cy + Math.sin(a) * fs * 0.8);
+            g.fill(px - 9, py - 9, px + 9, py + 9, argb(accent, fade));
+            face(g, font, s.player, px - 7, py - 7, 14, fade, 0x0B0616);
+        }
+
         marquee(g, w, h, t, fade, accent);
 
         // lightning bolts
@@ -410,7 +492,7 @@ final class HudOverlay {
             }
         }
         if (fade > 0.05 && t > 900) {
-            centered(g, font, "THE ULTIMATE PAYOUT", w / 2.0, h * 0.90, 2.8f, argb(accent, fade));
+            centered(g, font, "THE ULTIMATE PAYOUT", w / 2.0, h * 0.92, 2.8f, argb(accent, fade));
         }
     }
 
@@ -440,12 +522,8 @@ final class HudOverlay {
 
             g.fill(x, y, x + boxW, y + boxH, argb(0x101018, 0.85 * a));
             g.fill(x, y, x + 3, y + boxH, argb(0x55FF55, a));
-            int avatar = hsv(((ts.name.hashCode() & 0x7fffffff) % 360) / 360f, 0.6f, 0.8f);
-            g.fill(x + 6, y + 3, x + 24, y + 21, argb(avatar, a));
-            if (!ts.name.isEmpty()) {
-                String initial = ts.name.substring(0, 1).toUpperCase(Locale.ROOT);
-                g.text(font, initial, x + 15 - font.width(initial) / 2, y + 8, argb(0xFFFFFF, a), true);
-            }
+            g.fill(x + 5, y + 2, x + 25, y + 22, argb(0x2A2A3A, a));
+            face(g, font, ts.name, x + 6, y + 3, 18, a, 0x101018);
             g.text(font, line1, x + 29, y + 3, argb(0xFFFFFF, a), true);
             g.text(font, line2, x + 29, y + 13, argb(0x55FF55, a), true);
             slot++;
@@ -453,6 +531,25 @@ final class HudOverlay {
     }
 
     // ================================================================ shared pieces
+
+    /** Draws the payer's Minecraft skin face. If they are not in the tab list, draws a colored square with their initial. */
+    private static void face(GuiGraphicsExtractor g, Font font, String name, int x, int y, int size, double fade, int bgRgb) {
+        if (size < 4) return;
+        Minecraft mc = Minecraft.getInstance();
+        var conn = mc.getConnection();
+        var info = conn == null ? null : conn.getPlayerInfo(name);
+        if (info != null) {
+            PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x, y, size);
+        } else {
+            int col = hsv(((name.hashCode() & 0x7fffffff) % 360) / 360f, 0.6f, 0.8f);
+            g.fill(x, y, x + size, y + size, argb(col, 1.0));
+            if (!name.isEmpty()) {
+                String initial = name.substring(0, 1).toUpperCase(Locale.ROOT);
+                g.text(font, initial, x + size / 2 - font.width(initial) / 2, y + size / 2 - 4, 0xFFFFFFFF, true);
+            }
+        }
+        if (fade < 0.99) g.fill(x, y, x + size, y + size, argb(bgRgb, 1.0 - fade));
+    }
 
     private static void shockwaves(GuiGraphicsExtractor g, int w, int h, double cx, double cy, double t, double fade, int accent) {
         for (int k = 0; k < 4; k++) {
@@ -504,7 +601,7 @@ final class HudOverlay {
         g.fill(x, y, x + size, y + size, argb(on ? accent : 0x6B5A1A, fade * (on ? 1.0 : 0.55)));
     }
 
-    private static void wheel(GuiGraphicsExtractor g, double cx, double cy, double radius, double t, double fade, double dir) {
+    private static void wheel(GuiGraphicsExtractor g, Font font, String player, double cx, double cy, double radius, double t, double fade, double dir) {
         double p = Math.min(1.0, t / 3500.0);
         double spin = dir * (1 - Math.pow(1 - p, 3)) * Math.PI * 10;
         double rad = radius * easeOutBack(Math.min(1.0, t / 500.0));
@@ -521,7 +618,11 @@ final class HudOverlay {
                 g.fill(x, y, x + 3, y + 3, argb(rgb, fade));
             }
         }
-        g.fill((int) cx - 6, (int) cy - 6, (int) cx + 6, (int) cy + 6, argb(0xFFC800, fade));
+        int fs = (int) Math.max(14, radius * 0.34);
+        int fx = (int) cx - fs / 2;
+        int fy = (int) cy - fs / 2;
+        g.fill(fx - 3, fy - 3, fx + fs + 3, fy + fs + 3, argb(0xFFC800, fade));
+        face(g, font, player, fx, fy, fs, fade, 0x0B0616);
         int px = (int) cx;
         int py = (int) (cy - radius) - 14;
         for (int row = 0; row < 10; row++) {
