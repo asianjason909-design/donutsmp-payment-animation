@@ -174,14 +174,14 @@ final class HudOverlay {
      */
     private static void keepGuiVisible(Minecraft mc, boolean busy) {
         if (!SHOW_WITH_F1) return;
-        var opt = mc.options;
+        boolean hidden = hudHidden(mc);
         if (busy) {
             if (forcedGui) {
-                if (opt.hideGui) userHid = true;                       // player pressed F1 again: hidden is what they want
+                if (hidden) userHid = true;                              // player pressed F1 again: hidden is what they want
                 else if (userHid) { forcedGui = false; userHid = false; } // pressed it a third time: visible is what they want
-            } else if (opt.hideGui && !userHid) {
+            } else if (hidden && !userHid) {
                 forcedGui = true;
-                opt.hideGui = false;
+                setHudHidden(mc, false);
             }
         } else {
             releaseGui(mc);
@@ -189,9 +189,61 @@ final class HudOverlay {
     }
 
     private static void releaseGui(Minecraft mc) {
-        if (forcedGui && !userHid && !mc.options.hideGui) mc.options.hideGui = true;
+        if (forcedGui && !userHid && !hudHidden(mc)) setHudHidden(mc, true);
         forcedGui = false;
         userHid = false;
+    }
+
+    // In 26.2 the F1 flag moved from Options.hideGui to the Hud object (mc.gui.hud: isHidden() / toggle()).
+    // It is looked up with reflection so a rename can never stop the mod from compiling; if it can't be found,
+    // the F1 feature just does nothing.
+    private static java.lang.reflect.Method hiddenMethod;
+    private static java.lang.reflect.Method toggleMethod;
+    private static boolean hudResolved;
+
+    private static Object hudObject(Minecraft mc) {
+        Object gui = mc.gui;
+        if (gui == null) return null;
+        Object h = null;
+        try { h = gui.getClass().getField("hud").get(gui); } catch (Throwable ignored) { }
+        if (h == null) {
+            try {
+                java.lang.reflect.Field f = gui.getClass().getDeclaredField("hud");
+                f.setAccessible(true);
+                h = f.get(gui);
+            } catch (Throwable ignored) { }
+        }
+        if (h == null) {
+            try { h = gui.getClass().getMethod("hud").invoke(gui); } catch (Throwable ignored) { }
+        }
+        if (h != null && !hudResolved) {
+            hudResolved = true;
+            try {
+                hiddenMethod = h.getClass().getMethod("isHidden");
+                toggleMethod = h.getClass().getMethod("toggle");
+            } catch (Throwable e) {
+                PayParser.LOGGER.warn("[PayAnim] Could not find the HUD hide toggle; F1 support is off", e);
+            }
+        }
+        return h;
+    }
+
+    private static boolean hudHidden(Minecraft mc) {
+        Object h = hudObject(mc);
+        if (h == null || hiddenMethod == null) return false;
+        try {
+            return (Boolean) hiddenMethod.invoke(h);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static void setHudHidden(Minecraft mc, boolean hidden) {
+        Object h = hudObject(mc);
+        if (h == null || toggleMethod == null) return;
+        if (hudHidden(mc) != hidden) {
+            try { toggleMethod.invoke(h); } catch (Throwable ignored) { }
+        }
     }
 
     /** custom sound from assets/payanim/sounds */
