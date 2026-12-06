@@ -19,6 +19,16 @@
       "payanim:bell_toll"
     ]
   },
+  "bh_hum": {
+    "sounds": [
+      "payanim:bh_hum"
+    ]
+  },
+  "bigbang": {
+    "sounds": [
+      "payanim:bigbang"
+    ]
+  },
   "boom": {
     "sounds": [
       "payanim:boom"
@@ -44,6 +54,11 @@
       "payanim:chime_up"
     ]
   },
+  "chirp": {
+    "sounds": [
+      "payanim:chirp"
+    ]
+  },
   "choir": {
     "sounds": [
       "payanim:choir"
@@ -62,6 +77,11 @@
   "coin_cascade": {
     "sounds": [
       "payanim:coin_cascade"
+    ]
+  },
+  "crack_ring": {
+    "sounds": [
+      "payanim:crack_ring"
     ]
   },
   "crackle_long": {
@@ -139,6 +159,11 @@
       "payanim:gong"
     ]
   },
+  "heartbeat": {
+    "sounds": [
+      "payanim:heartbeat"
+    ]
+  },
   "horn": {
     "sounds": [
       "payanim:horn"
@@ -152,6 +177,11 @@
   "jackpot": {
     "sounds": [
       "payanim:jackpot"
+    ]
+  },
+  "jet_beam": {
+    "sounds": [
+      "payanim:jet_beam"
     ]
   },
   "kick": {
@@ -244,6 +274,16 @@
       "payanim:slot_stop"
     ]
   },
+  "slowtick": {
+    "sounds": [
+      "payanim:slowtick"
+    ]
+  },
+  "sonar": {
+    "sounds": [
+      "payanim:sonar"
+    ]
+  },
   "sparkle": {
     "sounds": [
       "payanim:sparkle"
@@ -259,6 +299,11 @@
       "payanim:star_twinkle"
     ]
   },
+  "static": {
+    "sounds": [
+      "payanim:static"
+    ]
+  },
   "steam_hiss": {
     "sounds": [
       "payanim:steam_hiss"
@@ -267,6 +312,16 @@
   "stinger": {
     "sounds": [
       "payanim:stinger"
+    ]
+  },
+  "stretch": {
+    "sounds": [
+      "payanim:stretch"
+    ]
+  },
+  "swallow": {
+    "sounds": [
+      "payanim:swallow"
     ]
   },
   "swoosh_short": {
@@ -292,6 +347,16 @@
   "vault_thud": {
     "sounds": [
       "payanim:vault_thud"
+    ]
+  },
+  "warp_whine": {
+    "sounds": [
+      "payanim:warp_whine"
+    ]
+  },
+  "whispers": {
+    "sounds": [
+      "payanim:whispers"
     ]
   },
   "whoosh": {
