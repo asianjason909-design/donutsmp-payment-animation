@@ -99,6 +99,11 @@
       "payanim:engine_loop"
     ]
   },
+  "fire_roar": {
+    "sounds": [
+      "payanim:fire_roar"
+    ]
+  },
   "firework": {
     "sounds": [
       "payanim:firework"
@@ -117,6 +122,11 @@
   "gears": {
     "sounds": [
       "payanim:gears"
+    ]
+  },
+  "geyser": {
+    "sounds": [
+      "payanim:geyser"
     ]
   },
   "gold_clink": {
@@ -164,6 +174,11 @@
       "payanim:magic_chime"
     ]
   },
+  "meteor_whistle": {
+    "sounds": [
+      "payanim:meteor_whistle"
+    ]
+  },
   "money_counter": {
     "sounds": [
       "payanim:money_counter"
@@ -184,6 +199,11 @@
       "payanim:riser"
     ]
   },
+  "rock_debris": {
+    "sounds": [
+      "payanim:rock_debris"
+    ]
+  },
   "rocket": {
     "sounds": [
       "payanim:rocket"
@@ -192,6 +212,16 @@
   "rocket_ignite": {
     "sounds": [
       "payanim:rocket_ignite"
+    ]
+  },
+  "royal_fanfare": {
+    "sounds": [
+      "payanim:royal_fanfare"
+    ]
+  },
+  "rumble_long": {
+    "sounds": [
+      "payanim:rumble_long"
     ]
   },
   "siren": {

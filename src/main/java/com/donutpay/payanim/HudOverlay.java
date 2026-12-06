@@ -34,10 +34,10 @@ final class HudOverlay {
 
     private static final String STAR = "\u2605";
     private static final String[] HEAD = {
-        "MASSIVE PAYMENT", "OUT OF THIS WORLD", "LEGENDARY PAYMENT", "MYTHIC PAYMENT", "ULTIMATE PAYMENT", "THE VAULT IS OPEN"
+        "MASSIVE PAYMENT", "OUT OF THIS WORLD", "LEGENDARY PAYMENT", "GOLD METEOR STRIKE", "ULTIMATE PAYMENT", "THE VAULT IS OPEN"
     };
     private static final int[] COLOR = {0xB066FF, 0x55FFAA, 0xFF66CC, 0xFF7A1A, 0xFFFFFF, 0xFFC83C};
-    private static final long[] DURATION = {5000, 9500, 7000, 7000, 10000, 9000};
+    private static final long[] DURATION = {5000, 9500, 7000, 8500, 10000, 9000};
     private static final long TOAST_MS = 4500;
 
     private record Cue(long at, SoundEvent sound, float pitch, float vol) {}
@@ -307,34 +307,77 @@ final class HudOverlay {
                 cs(l, 5500, "magic_chime", 1f, 0.6f);
                 cs(l, 6200, "tada", 1f, 0.7f);
             }
-            case 3 -> { // $100B coin storm
-                cs(l, 0, "cash", 1f, 0.8f);
-                cs(l, 0, "boom", 1.2f, 0.4f);
-                vn(l, 0, "block.anvil.land", 0.6f, 0.6f);
-                cs(l, 100, "whoosh", 0.9f, 0.7f);
-                cs(l, 0, "coin_cascade", 1f, 0.9f);
-                cs(l, 2000, "coin_cascade", 1.1f, 0.9f);
-                cs(l, 4000, "coin_cascade", 0.9f, 0.9f);
-                cs(l, 600, "money_counter", 1f, 0.7f);
-                float[] pit = {1f, 1.25f, 0.9f, 1.5f, 1.1f, 1.35f, 0.95f, 1.6f, 1.2f, 1.45f, 1.05f, 1.3f};
-                for (int i = 0; i < pit.length; i++) {
-                    cs(l, 300 + i * 260L, "coin", pit[i], 0.8f);
-                    vn(l, 360 + i * 260L, "entity.experience_orb.pickup", pit[i], 0.5f);
+            case 3 -> { // $100B GOLD METEOR STRIKE
+                // incoming warning
+                cs(l, 0, "stinger", 1f, 0.7f);
+                cs(l, 0, "siren", 1f, 0.8f);
+                for (int i = 0; i < 7; i++) {
+                    cs(l, i * 300L, "alarm_beep", (i % 2 == 0) ? 1f : 1.4f, 0.6f);
+                    if (i < 5) vn(l, i * 500L, "block.bell.use", 1.8f, 0.6f);
                 }
-                cs(l, 1200, "crowd", 1f, 0.8f);
-                for (int k = 0; k < 5; k++) { // every time the big coin flips edge-on
-                    long ft = 660 + k * 1319L;
-                    cs(l, ft, "swoosh_short", 1f, 0.6f);
-                    vn(l, ft, "block.note_block.chime", 1.2f, 0.6f);
-                    vn(l, ft, "block.amethyst_block.chime", 1.3f, 0.6f);
+                cs(l, 700, "fire_roar", 1f, 0.8f);
+                cs(l, 800, "meteor_whistle", 1f, 0.9f);
+                cs(l, 800, "whoosh_long", 0.8f, 0.6f);
+                vn(l, 900, "entity.firework_rocket.launch", 0.6f, 0.7f);
+                vn(l, 1500, "entity.phantom.swoop", 0.7f, 0.8f);
+                cs(l, 1200, "rumble_long", 1f, 0.7f);
+                // IMPACT
+                cs(l, 2400, "boom", 1f, 1f);
+                cs(l, 2400, "impact_hit", 1f, 1f);
+                cs(l, 2400, "kick", 1f, 1f);
+                cs(l, 2400, "cymbal", 1f, 0.6f);
+                vn(l, 2400, "entity.generic.explode", 0.6f, 1f);
+                vn(l, 2450, "entity.generic.explode", 0.5f, 1f);
+                vn(l, 2400, "entity.lightning_bolt.impact", 1f, 0.9f);
+                vn(l, 2400, "entity.dragon_fireball.explode", 1f, 0.8f);
+                vn(l, 2420, "entity.warden.sonic_boom", 0.8f, 0.7f);
+                cs(l, 2450, "vault_thud", 0.7f, 0.8f);
+                cs(l, 2500, "rock_debris", 1f, 0.9f);
+                for (int i = 0; i < 3; i++) vn(l, 2500 + i * 100L, "block.stone.break", 0.6f, 0.6f);
+                for (int i = 0; i < 8; i++) cs(l, 3000 + i * 170L, "gold_clink", 0.8f + 0.07f * i, 0.4f);
+                cs(l, 2700, "steam_hiss", 1f, 0.7f);
+                vn(l, 2800, "block.fire.ambient", 0.8f, 0.6f);
+                cs(l, 3000, "fire_roar", 0.8f, 0.4f);
+                // golden pillar rises
+                cs(l, 3400, "choir", 1f, 0.7f);
+                cs(l, 3400, "engine_loop", 0.8f, 0.4f);
+                vn(l, 3400, "block.beacon.activate", 0.8f, 0.8f);
+                for (int i = 0; i < 5; i++) vn(l, 3400 + i * 200L, "block.piston.extend", 0.6f + 0.1f * i, 0.6f);
+                cs(l, 3500, "laser_hum", 1f, 0.5f);
+                cs(l, 3600, "power_up", 1f, 0.7f);
+                vn(l, 3600, "block.respawn_anchor.charge", 1f, 0.6f);
+                // coin geyser
+                cs(l, 3600, "geyser", 1f, 0.7f);
+                cs(l, 6000, "geyser", 1.1f, 0.7f);
+                cs(l, 3900, "coin_cascade", 1f, 0.8f);
+                cs(l, 5400, "coin_cascade", 1.1f, 0.8f);
+                cs(l, 6900, "coin_cascade", 0.9f, 0.8f);
+                for (int i = 0; i < 14; i++) {
+                    cs(l, 3800 + i * 250L, "coin", 0.9f + 0.07f * (i % 7), 0.55f);
+                    if (i % 2 == 0) vn(l, 3850 + i * 250L, "entity.experience_orb.pickup", 0.8f + 0.1f * (i % 6), 0.4f);
                 }
-                for (int k = 1; k <= 6; k++) vn(l, k * 1000L, "entity.experience_orb.pickup", 0.8f + 0.15f * k, 0.5f);
-                cs(l, 3500, "chime_up", 1f, 0.7f);
-                vn(l, 3500, "ui.toast.challenge_complete", 1f, 0.8f);
-                cs(l, 4500, "sparkle_up", 1f, 0.7f);
-                cs(l, 5000, "cheer_short", 1f, 0.7f);
-                cs(l, 5500, "tada", 1f, 0.8f);
-                vn(l, 5500, "entity.villager.yes", 1f, 0.8f);
+                // the crown drops
+                cs(l, 4750, "whoosh", 1.2f, 0.6f);
+                cs(l, 5050, "gold_clink", 0.8f, 1f);
+                cs(l, 5050, "bell_toll", 1f, 0.9f);
+                vn(l, 5050, "block.anvil.land", 1.4f, 0.5f);
+                cs(l, 5000, "royal_fanfare", 1f, 0.9f);
+                vn(l, 5100, "entity.player.levelup", 1f, 0.9f);
+                vn(l, 5100, "ui.toast.challenge_complete", 1f, 0.9f);
+                cs(l, 5100, "cymbal", 1f, 0.7f);
+                cs(l, 5200, "tada", 1f, 0.7f);
+                cs(l, 5300, "cheer_short", 1f, 0.8f);
+                vn(l, 5300, "entity.villager.celebrate", 1f, 0.8f);
+                cs(l, 5400, "crowd", 1f, 0.9f);
+                for (int i = 0; i < 4; i++) vn(l, 5200 + i * 300L, "entity.firework_rocket.large_blast", 0.9f + 0.07f * i, 0.8f);
+                cs(l, 5600, "sparkle_up", 1f, 0.7f);
+                cs(l, 6000, "airhorn_double", 1f, 0.6f);
+                cs(l, 6200, "magic_chime", 1f, 0.7f);
+                cs(l, 6600, "star_twinkle", 1f, 0.7f);
+                cs(l, 6800, "jackpot", 1f, 0.8f);
+                cs(l, 6800, "gong", 1f, 0.6f);
+                cs(l, 7200, "cheer_short", 1.1f, 0.7f);
+                cs(l, 7600, "slot_bell", 1f, 0.6f);
             }
             case 5 -> { // $500M-$999M vault heist
                 // alarm + lasers (0 - 1.5 s)
@@ -485,17 +528,19 @@ final class HudOverlay {
             case 0 -> sceneWheel(g, font, w, h, t, fade, accent, s);
             case 1 -> sceneRocket(g, font, w, h, t, fade, s);
             case 2 -> sceneSlots(g, font, w, h, t, fade, accent, s);
-            case 3 -> sceneCoins(g, font, w, h, t, fade, s);
+            case 3 -> sceneMeteor(g, font, w, h, t, fade, s);
             case 5 -> sceneVault(g, font, w, h, t, fade, s);
             default -> sceneGalaxy(g, font, w, h, t, fade, accent, s);
         }
 
         // small shake at the start of the two biggest levels
         double shakeX = 0, shakeY = 0;
-        if (lv >= 3 && lv != 5 && t < 1200) {
-            double k = (1 - t / 1200.0) * (lv - 1);
-            shakeX = Math.sin(t / 37.0) * k;
-            shakeY = Math.cos(t / 41.0) * k;
+        double sk = 0;
+        if (lv == 4 && t < 1200) sk = (1 - t / 1200.0) * 3;
+        else if (lv == 3 && t >= 2400 && t < 3300) sk = (1 - (t - 2400) / 900.0) * 3;
+        if (sk > 0) {
+            shakeX = Math.sin(t / 37.0) * sk;
+            shakeY = Math.cos(t / 41.0) * sk;
         }
 
         // header
@@ -860,59 +905,231 @@ final class HudOverlay {
         }
     }
 
-    // ------------------------------------------------ level 3: $100B coin storm + giant spinning face coin
-    private static void sceneCoins(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
-        for (int i = 0; i < 12; i++) {
-            g.fill(0, h - i * 6 - 6, w, h - i * 6, argb(0xFFB000, fade * 0.045 * (12 - i)));
+    // ------------------------------------------------ level 3: $100B  GOLD METEOR STRIKE
+    // alarm + target -> flaming meteor (with the payer inside) crashes in -> crater, debris, dust ->
+    // golden pillar rises with the payer's face -> crown drops on it -> coin geyser, searchlights, confetti
+    private static final double M_APPEAR = 800.0;
+    private static final double M_IMPACT = 2400.0;
+    private static final double M_PILLAR = 3400.0;
+    private static final double M_CROWN = 4800.0;
+
+    private static void sceneMeteor(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
+        int u = Math.max(3, h / 90);
+        double sc = h / 360.0;
+        double ix = w * 0.5, iy = h * 0.86;
+        double it = t - M_IMPACT;
+
+        Matrix3x2fStack m = g.pose();
+        double shk = (t > M_IMPACT && t < M_IMPACT + 900) ? (1 - (t - M_IMPACT) / 900.0) * u * 1.6 : 0;
+        m.pushMatrix();
+        m.translate((float) (Math.sin(t * 0.9) * shk), (float) (Math.cos(t * 1.1) * shk));
+
+        // ---- before impact: red alarm edges + landing-zone reticle
+        if (t < M_IMPACT) {
+            double pulse = 0.5 + 0.5 * Math.sin(t / 110.0);
+            double a = fade * (0.20 + 0.18 * pulse);
+            int eb = Math.max(6, w / 40);
+            g.fill(0, 0, w, eb, argb(0xFF0000, a));
+            g.fill(0, h - eb, w, h, argb(0xFF0000, a));
+            g.fill(0, 0, eb, h, argb(0xFF0000, a));
+            g.fill(w - eb, 0, w, h, argb(0xFF0000, a));
+            double prog = clamp01(t / M_IMPACT);
+            double rx = u * 14 * (1.4 - 0.4 * prog);
+            double ry = rx * 0.3;
+            double spin = t / 400.0;
+            for (int i = 0; i < 40; i++) {
+                double an = i * Math.PI * 2 / 40 + spin;
+                g.fill((int) (ix + Math.cos(an) * rx), (int) (iy + Math.sin(an) * ry),
+                    (int) (ix + Math.cos(an) * rx) + 3, (int) (iy + Math.sin(an) * ry) + 3, argb(0xFF3030, fade * (0.5 + 0.5 * pulse)));
+            }
+            g.fill((int) (ix - rx * 1.3), (int) iy, (int) (ix + rx * 1.3), (int) iy + 1, argb(0xFF3030, fade * 0.7));
+            g.fill((int) ix, (int) (iy - ry * 1.6), (int) ix + 1, (int) (iy + ry * 1.6), argb(0xFF3030, fade * 0.7));
         }
-        Random r = new Random(s.seed);
-        for (int i = 0; i < 80; i++) {
-            double x0 = r.nextDouble();
-            double sp = 0.35 + r.nextDouble() * 0.5;
-            double ph = r.nextDouble();
-            int sz = 6 + r.nextInt(7);
-            double yy = (t / 1000.0 * sp + ph) % 1.0;
-            int y = (int) (yy * (h + 30) - 20);
-            int x = (int) (x0 * w + Math.sin(t / 300.0 + ph * 6.28) * 10);
-            g.fill(x, y, x + sz, y + sz, argb(0xB8860B, fade));
-            g.fill(x + 1, y + 1, x + sz - 1, y + sz - 1, argb(0xFFD700, fade));
-            g.fill(x + 2, y + 2, x + sz / 2, y + sz / 2, argb(0xFFF3A0, fade * 0.9));
+
+        // ---- the meteor falls in from the top-left, growing; the payer's face is the core
+        if (t >= M_APPEAR && t < M_IMPACT) {
+            double p = clamp01((t - M_APPEAR) / (M_IMPACT - M_APPEAR));
+            double e = p * p;
+            double sx0 = -w * 0.08, sy0 = -h * 0.25;
+            double ty1 = iy - u * 3;
+            double mx = sx0 + (ix - sx0) * e;
+            double my = sy0 + (ty1 - sy0) * e;
+            double mr = u * (2 + 5 * e);
+            for (int j = 1; j <= 22; j++) {
+                double ej = Math.pow(Math.max(0, p - j * 0.012), 2);
+                double tx = sx0 + (ix - sx0) * ej;
+                double ty = sy0 + (ty1 - sy0) * ej;
+                int col = j < 6 ? 0xFFE08A : (j < 13 ? 0xFF8A1A : 0xB02A10);
+                disc(g, tx, ty, mr * (1 - j / 24.0) * 0.9, col, fade * (1 - j / 23.0) * 0.8);
+            }
+            disc(g, mx, my, mr * 1.5, 0xFF6A00, fade * 0.25);
+            disc(g, mx, my, mr, 0xFF8A1A, fade);
+            disc(g, mx, my, mr * 0.85, 0x3A2412, fade);
+            int fs = (int) (mr * 1.3);
+            face(g, font, s.player, (int) (mx - fs / 2.0), (int) (my - fs / 2.0), fs, fade, 0x3A2412);
         }
-        // a few falling face-coins
-        Random r2 = new Random(s.seed + 5);
-        for (int i = 0; i < 7; i++) {
-            double x0 = r2.nextDouble();
-            double sp = 0.18 + r2.nextDouble() * 0.2;
-            double ph = r2.nextDouble();
-            double yy = (t / 1000.0 * sp + ph) % 1.0;
-            int y = (int) (yy * (h + 40) - 20);
-            int x = (int) (x0 * w + Math.sin(t / 400.0 + ph * 6.28) * 14);
-            g.fill(x - 2, y - 2, x + 16, y + 16, argb(0xFFD700, fade));
-            face(g, font, s.player, x, y, 14, fade, 0x0B0616);
+
+        // ---- impact
+        if (t >= M_IMPACT) {
+            if (it < 450) g.fill(-20, -20, w + 20, h + 20, argb(0xFFF2C0, 0.85 * (1 - it / 450.0) * fade));
+            // crater with glowing lava rim
+            ellipse(g, ix, iy, u * 16, u * 5, 0x3B2A1A, fade);
+            ellipse(g, ix, iy, u * 13, u * 3.8, 0xFF6A00, fade * (0.6 + 0.3 * Math.sin(t / 90.0)));
+            ellipse(g, ix, iy + u * 0.3, u * 11, u * 3.0, 0x120B06, fade);
+            // flat shock rings rolling across the ground
+            for (int k = 0; k < 3; k++) {
+                double st = it - k * 250.0;
+                if (st < 0 || st > 1400) continue;
+                double pr = st / 1400.0;
+                double rr = pr * w * 0.55;
+                for (int i = 0; i < 60; i++) {
+                    double an = i * Math.PI * 2 / 60;
+                    g.fill((int) (ix + Math.cos(an) * rr), (int) (iy + Math.sin(an) * rr * 0.28),
+                        (int) (ix + Math.cos(an) * rr) + 4, (int) (iy + Math.sin(an) * rr * 0.28) + 3, argb(0xFFE08A, (1 - pr) * fade));
+                }
+            }
+            // dust cloud rising and spreading
+            for (int i = 0; i < 9; i++) {
+                double dtm = clamp01((it - i * 90.0) / 2200.0);
+                if (dtm <= 0) continue;
+                double wob = Math.sin(i * 2.1) * u * (2 + dtm * 8);
+                disc(g, ix + wob, iy - dtm * h * 0.30 - i * u, u * (3 + dtm * (5 + i)), 0x4A3A2E, fade * (1 - dtm) * 0.7);
+            }
+            // flames licking out of the crater
+            if (it > 300) {
+                for (int i = 0; i < 14; i++) {
+                    double ph = (t / 180.0 + i * 0.37) % 1.0;
+                    double fx = ix + Math.sin(i * 5.7) * u * 11;
+                    double fy = iy - ph * u * 10;
+                    int fz = Math.max(1, (int) (u * (2.2 - 1.6 * ph)));
+                    g.fill((int) fx, (int) fy, (int) fx + fz, (int) fy + fz, argb(ph < 0.4 ? 0xFFE060 : 0xFF7A1A, (1 - ph) * fade));
+                }
+            }
+            // gold + rock debris thrown out, then resting on the ground
+            Random rd = new Random(s.seed + 5);
+            int[] dcol = {0xFFD700, 0xB8860B, 0x5A4A3A, 0xFF8A1A};
+            for (int i = 0; i < 46; i++) {
+                double dir = rd.nextBoolean() ? 1 : -1;
+                double ang = -(0.35 + rd.nextDouble() * 1.1);
+                double sp = (140 + rd.nextDouble() * 320) * sc;
+                double tt = it / 1000.0;
+                double x = ix + dir * Math.cos(ang) * sp * tt;
+                double y = iy + Math.sin(ang) * sp * tt + 0.5 * 420 * sc * tt * tt;
+                int sz = 3 + rd.nextInt(6);
+                int col = dcol[rd.nextInt(dcol.length)];
+                if (y > iy + u * 2) y = iy + u * 2 + (i % 5);
+                g.fill((int) x, (int) y, (int) x + sz, (int) y + sz, argb(col, fade));
+            }
         }
-        // giant gold coin spinning on its edge, payer's face on it
-        double cr = Math.min(h * 0.17, w * 0.10);
-        double sx = Math.abs(Math.cos(t / 420.0));
-        double ccx = w / 2.0, ccy = h * 0.74;
-        for (int dy = (int) -cr; dy <= cr; dy++) {
-            double half = Math.sqrt(Math.max(0, cr * cr - dy * dy)) * sx;
-            g.fill((int) (ccx - half), (int) ccy + dy, (int) (ccx + half) + 1, (int) ccy + dy + 1, argb(0xB8860B, fade));
-            double inner = Math.sqrt(Math.max(0, (cr - 4) * (cr - 4) - dy * dy)) * sx;
-            g.fill((int) (ccx - inner), (int) ccy + dy, (int) (ccx + inner) + 1, (int) ccy + dy + 1, argb(0xFFD700, fade));
+
+        // ---- searchlights sweep the sky once the pillar is rising
+        if (t >= M_PILLAR) {
+            for (int k = 0; k < 2; k++) {
+                double bx = k == 0 ? w * 0.08 : w * 0.92;
+                double ang = -Math.PI / 2 + 0.7 * Math.sin(t / 700.0 + k * 2.2);
+                for (double rr = 0; rr < h * 1.1; rr += 8) {
+                    int bs = (int) (3 + rr * 0.05);
+                    g.fill((int) (bx + Math.cos(ang) * rr), (int) (h + Math.sin(ang) * rr),
+                        (int) (bx + Math.cos(ang) * rr) + bs, (int) (h + Math.sin(ang) * rr) + bs, argb(0xFFF0B0, fade * 0.07));
+                }
+            }
         }
-        if (sx > 0.18) {
-            int fs = (int) (cr * 1.15);
-            Matrix3x2fStack m = g.pose();
-            m.pushMatrix();
-            m.translate((float) ccx, (float) ccy);
-            m.scale((float) sx, 1f);
-            face(g, font, s.player, -fs / 2, -fs / 2, fs, fade, 0xFFD700);
-            m.popMatrix();
+
+        // ---- golden pillar + payer's face + crown + light beam
+        double faceTopRest = iy - h * 0.14 - h * 0.11 - 3;
+        if (t >= M_PILLAR) {
+            double rise = 1 - Math.pow(1 - clamp01((t - M_PILLAR) / 1000.0), 3);
+            int ph = (int) (h * 0.14 * rise);
+            int pw = u * 10;
+            // beam of light straight up
+            double beamA = fade * 0.14 * rise * (0.8 + 0.2 * Math.sin(t / 120.0));
+            for (int y = 0; y < iy - ph; y += 6) {
+                int bwid = (int) (u * 5 + Math.sin(y / 20.0 + t / 150.0) * 2);
+                g.fill((int) ix - bwid, y, (int) ix + bwid, y + 6, argb(0xFFE08A, beamA));
+            }
+            // pillar body with brick lines
+            g.fill((int) ix - pw / 2, (int) iy - ph, (int) ix + pw / 2, (int) iy, argb(0xB8860B, fade));
+            g.fill((int) ix - pw / 2 + 2, (int) iy - ph + 2, (int) ix + pw / 2 - 2, (int) iy, argb(0xFFD700, fade));
+            g.fill((int) ix - pw / 2 + 3, (int) iy - ph + 2, (int) ix - pw / 2 + 3 + u, (int) iy, argb(0xFFF3A0, fade * 0.8));
+            for (int y = (int) iy - u * 3; y > iy - ph; y -= u * 3) {
+                g.fill((int) ix - pw / 2 + 2, y, (int) ix + pw / 2 - 2, y + 1, argb(0xB8860B, fade));
+            }
+            g.fill((int) ix - pw / 2 - 3, (int) iy - ph - 4, (int) ix + pw / 2 + 3, (int) iy - ph, argb(0xB8860B, fade));
+            // face on top
+            double fp = easeOutBack(clamp01((t - M_PILLAR - 800) / 500.0));
+            int fs = (int) (h * 0.11 * fp);
+            if (fs >= 6) {
+                int fx = (int) ix - fs / 2;
+                int fy = (int) iy - ph - 4 - fs;
+                g.fill(fx - 3, fy - 3, fx + fs + 3, fy + fs + 3, argb(0xFFD700, fade));
+                face(g, font, s.player, fx, fy, fs, fade, 0x0B0616);
+            }
         }
-        if (fade > 0.05 && t > 900) {
-            double pulse = 2.6 + Math.sin(t / 150.0) * 0.25;
-            centered(g, font, "$ MONEY STORM $", w * 0.22, h * 0.80, (float) pulse, argb(0xFFD700, fade));
-            centered(g, font, "$ MONEY STORM $", w * 0.78, h * 0.80, (float) pulse, argb(0xFFD700, fade));
+        // crown falls from the sky onto the face
+        if (t >= M_CROWN) {
+            int cw = (int) (h * 0.11 * 1.1);
+            int ch = (int) (h * 0.11 * 0.55);
+            double lt = clamp01((t - M_CROWN) / 450.0);
+            double restBottom = faceTopRest - 4;
+            double yb = (-ch * 2) + (restBottom + ch * 2) * lt * lt;
+            if (lt >= 1) {
+                double since = t - M_CROWN - 450;
+                yb += Math.sin(since / 60.0) * Math.exp(-since / 150.0) * u;
+            }
+            drawCrown(g, (int) ix, (int) yb, cw, ch, fade);
+        }
+
+        // ---- coin geyser from the crater + confetti
+        if (t >= 3600 && t < 8200) {
+            Random rg = new Random(s.seed + 11);
+            for (int i = 0; i < 80; i++) {
+                double tt = (t - (3600 + i * 55.0)) / 1000.0;
+                double ang = -Math.PI / 2 + (rg.nextDouble() - 0.5) * 1.1;
+                double sp = (260 + rg.nextDouble() * 200) * sc;
+                if (tt < 0 || tt > 2.6) continue;
+                double x = ix + Math.cos(ang) * sp * tt;
+                double y = iy + Math.sin(ang) * sp * tt + 0.5 * 420 * sc * tt * tt;
+                if (y > iy + u) continue;
+                int sz = 6 + (i % 4);
+                g.fill((int) x, (int) y, (int) x + sz, (int) y + sz, argb(0xB8860B, fade));
+                g.fill((int) x + 1, (int) y + 1, (int) x + sz - 1, (int) y + sz - 1, argb(0xFFD700, fade));
+                g.fill((int) x + 2, (int) y + 2, (int) x + sz / 2, (int) y + sz / 2, argb(0xFFF3A0, fade * 0.9));
+            }
+        }
+        if (t > 5000) confetti(g, w, h, t, fade, s.seed, 60);
+
+        // ---- status text
+        if (fade > 0.05) {
+            if (t >= 200 && t < M_IMPACT) {
+                if (((int) (t / 200.0)) % 2 == 0) centered(g, font, "INCOMING!", w * 0.5, h * 0.66, 4f, argb(0xFF4040, fade));
+            } else if (t >= M_IMPACT && t < M_PILLAR) {
+                centered(g, font, "IMPACT!", w * 0.5, h * 0.66, (float) (5.0 - 1.5 * clamp01(it / 900.0)), argb(0xFF8A1A, fade));
+            } else if (t >= 5000) {
+                centered(g, font, "ALL HAIL THE KING!", w * 0.5, h * 0.95, 2.4f, argb(0xFFD700, fade));
+            }
+        }
+        m.popMatrix();
+    }
+
+    private static void drawCrown(GuiGraphicsExtractor g, int cx, int bottom, int cw, int ch, double fade) {
+        int bandH = Math.max(3, ch / 3);
+        g.fill(cx - cw / 2, bottom - bandH, cx + cw / 2, bottom, argb(0xB8860B, fade));
+        g.fill(cx - cw / 2 + 1, bottom - bandH + 1, cx + cw / 2 - 1, bottom - 1, argb(0xFFD700, fade));
+        int pts = 5;
+        int pw = Math.max(4, cw / pts);
+        int[] jc = {0xE53935, 0x1E88E5, 0x43A047, 0xE53935, 0x1E88E5};
+        for (int i = 0; i < pts; i++) {
+            int px = cx - cw / 2 + i * pw + pw / 2;
+            int ph = (i % 2 == 0) ? ch - bandH : (ch - bandH) * 3 / 4;
+            for (int r = 0; r < ph; r += 2) {
+                int half = Math.max(1, (pw / 2 - 1) * (ph - r) / Math.max(1, ph));
+                g.fill(px - half, bottom - bandH - r - 2, px + half, bottom - bandH - r, argb(0xFFD700, fade));
+            }
+            g.fill(px - 2, bottom - bandH - ph - 2, px + 2, bottom - bandH - ph + 2, argb(jc[i], fade));
+        }
+        for (int i = 0; i < 3; i++) {
+            int jx = cx - cw / 4 + i * cw / 4;
+            g.fill(jx - 2, bottom - bandH / 2 - 2, jx + 2, bottom - bandH / 2 + 2, argb(jc[i], fade));
         }
     }
 
@@ -1162,6 +1379,20 @@ final class HudOverlay {
             } else {
                 centered(g, font, "JACKPOT SECURED", w / 2.0, h * 0.90, 2.6f, argb(0xFFD700, fade));
             }
+        }
+    }
+
+    /** Filled ellipse (scanlines). */
+    private static void ellipse(GuiGraphicsExtractor g, double cx, double cy, double rx, double ry, int rgb, double alpha) {
+        if (rx < 1 || ry < 1) return;
+        int ri = (int) ry;
+        int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        for (int dy = -ri; dy <= ri; dy++) {
+            int rowY = (int) cy + dy;
+            if (rowY < 0 || rowY >= screenH) continue;
+            double k = (double) dy / ry;
+            double half = rx * Math.sqrt(Math.max(0, 1 - k * k));
+            g.fill((int) (cx - half), rowY, (int) (cx + half) + 1, rowY + 1, argb(rgb, alpha));
         }
     }
 
