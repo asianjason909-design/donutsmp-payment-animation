@@ -132,6 +132,7 @@ final class HudOverlay {
             TOASTS.clear();
             PENDING.clear();
             active = null;
+            releaseGui(mc);
             return;
         }
         long now = System.currentTimeMillis();
@@ -155,6 +156,42 @@ final class HudOverlay {
                 playNow(mc, c.sound(), c.pitch(), c.vol());
             }
         }
+        keepGuiVisible(mc, active != null || !QUEUE.isEmpty() || !TOASTS.isEmpty());
+    }
+
+    // ---------------------------------------------------------------- F1 (hide GUI) support
+
+    /** Set to false if you do NOT want the mod to bring the HUD back during animations while F1 is on. */
+    private static final boolean SHOW_WITH_F1 = true;
+
+    private static boolean forcedGui;  // we turned the HUD back on for an animation
+    private static boolean userHid;    // the player pressed F1 again while we had it on
+
+    /**
+     * Minecraft draws every HUD element (including ours) only when F1 / "hide GUI" is off.
+     * So while an animation plays and F1 is on, we switch the GUI back on, and switch it off again afterwards.
+     * If the player presses F1 during the animation we respect that and stop forcing it.
+     */
+    private static void keepGuiVisible(Minecraft mc, boolean busy) {
+        if (!SHOW_WITH_F1) return;
+        var opt = mc.options;
+        if (busy) {
+            if (forcedGui) {
+                if (opt.hideGui) userHid = true;                       // player pressed F1 again: hidden is what they want
+                else if (userHid) { forcedGui = false; userHid = false; } // pressed it a third time: visible is what they want
+            } else if (opt.hideGui && !userHid) {
+                forcedGui = true;
+                opt.hideGui = false;
+            }
+        } else {
+            releaseGui(mc);
+        }
+    }
+
+    private static void releaseGui(Minecraft mc) {
+        if (forcedGui && !userHid && !mc.options.hideGui) mc.options.hideGui = true;
+        forcedGui = false;
+        userHid = false;
     }
 
     /** custom sound from assets/payanim/sounds */
