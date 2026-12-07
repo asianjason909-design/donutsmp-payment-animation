@@ -37,7 +37,7 @@ final class HudOverlay {
         "MASSIVE PAYMENT", "OUT OF THIS WORLD", "LEGENDARY PAYMENT", "GOLD METEOR STRIKE", "THE BLACK HOLE", "THE VAULT IS OPEN"
     };
     private static final int[] COLOR = {0xB066FF, 0x55FFAA, 0xFF66CC, 0xFF7A1A, 0xFFFFFF, 0xFFC83C};
-    private static final long[] DURATION = {5000, 9500, 7000, 8500, 11500, 9000};
+    private static final long[] DURATION = {5000, 15000, 7000, 8500, 11500, 9000};
     private static final long TOAST_MS = 4500;
 
     private record Cue(long at, SoundEvent sound, float pitch, float vol) {}
@@ -162,7 +162,7 @@ final class HudOverlay {
     // ---------------------------------------------------------------- F1 (hide GUI) support
 
     /** Set to false if you do NOT want the mod to bring the HUD back during animations while F1 is on. */
-    private static final boolean SHOW_WITH_F1 = true;
+    private static final boolean SHOW_WITH_F1 = false;
 
     private static boolean forcedGui;  // we turned the HUD back on for an animation
     private static boolean userHid;    // the player pressed F1 again while we had it on
@@ -285,79 +285,120 @@ final class HudOverlay {
                 vn(l, 4000, "entity.firework_rocket.twinkle", 1.4f, 0.8f);
                 cs(l, 4200, "cash", 1f, 0.7f);
             }
-            case 1 -> { // $1B TO THE MOON: countdown, liftoff, flight, landing
-                // countdown
-                cs(l, 0, "horn", 1f, 0.5f);
-                cs(l, 0, "engine_loop", 0.9f, 0.4f);
-                for (int i = 0; i < 3; i++) {
-                    cs(l, i * 500L, "alarm_beep", 1f, 0.7f);
-                    vn(l, i * 500L, "block.note_block.pling", 1f, 0.7f);
+            case 1 -> { // $1B TO THE MOON: launch pad -> blast off -> (shutter) -> flight -> landing
+                long a2 = 6800;
+                // ---- screen 1: preparing for takeoff
+                cs(l, 0, "static", 1f, 0.35f);
+                cs(l, 0, "engine_loop", 0.7f, 0.3f);
+                vn(l, 0, "block.beacon.ambient", 0.8f, 0.5f);
+                cs(l, 200, "riser", 0.9f, 0.5f);
+                cs(l, 300, "sonar", 1.1f, 0.4f);
+                for (int i = 0; i < 5; i++) {
+                    cs(l, 300 + i * 500L, "alarm_beep", 1f + 0.1f * i, 0.7f);
+                    vn(l, 300 + i * 500L, "block.note_block.pling", 1f + 0.1f * i, 0.6f);
                 }
-                cs(l, 1500, "alarm_beep", 1.6f, 0.9f);
-                vn(l, 1500, "block.note_block.pling", 1.6f, 0.9f);
-                // ignition + liftoff
-                cs(l, 1250, "rocket_ignite", 1f, 0.9f);
-                cs(l, 1400, "steam_hiss", 1f, 0.7f);
-                cs(l, 1500, "boom", 1f, 0.7f);
-                cs(l, 1500, "rocket", 1f, 0.9f);
-                cs(l, 1600, "whoosh_long", 0.9f, 0.6f);
-                vn(l, 1500, "entity.generic.explode", 0.5f, 0.6f);
-                vn(l, 1500, "entity.firework_rocket.launch", 0.8f, 0.8f);
-                vn(l, 1700, "entity.firework_rocket.launch", 0.9f, 0.7f);
-                vn(l, 1900, "entity.firework_rocket.launch", 1.0f, 0.6f);
-                cs(l, 2000, "engine_loop", 1f, 0.5f);
+                for (int i = 0; i < 4; i++) cs(l, 700 + i * 450L, "steam_hiss", 1.1f + 0.05f * i, 0.3f);
+                cs(l, 1500, "static", 1.2f, 0.3f);
+                // swing arms pull away
+                cs(l, 2000, "gears", 1f, 0.6f);
+                cs(l, 2000, "vault_clunk", 0.9f, 0.8f);
+                for (int i = 0; i < 3; i++) vn(l, 2000 + i * 150L, "block.piston.contract", 0.8f, 0.6f);
+                // ignition
+                cs(l, 2400, "rocket_ignite", 1f, 1f);
+                cs(l, 2500, "fire_roar", 1f, 0.9f);
+                cs(l, 2500, "steam_hiss", 0.9f, 1f);
+                cs(l, 2500, "rumble_long", 1f, 0.9f);
+                cs(l, 2600, "engine_loop", 1f, 0.7f);
+                vn(l, 2500, "entity.generic.explode", 0.5f, 0.5f);
+                vn(l, 2500, "block.fire.ambient", 0.6f, 0.8f);
+                for (int i = 0; i < 3; i++) vn(l, 2500 + i * 200L, "entity.blaze.shoot", 0.6f, 0.7f);
+                for (int i = 0; i < 6; i++) cs(l, 2600 + i * 150L, "zap", 1f - 0.04f * i, 0.3f);
+                // LIFTOFF
+                cs(l, 3400, "boom", 1f, 1f);
+                cs(l, 3400, "impact_hit", 1f, 0.8f);
+                cs(l, 3400, "kick", 1f, 1f);
+                cs(l, 3400, "rocket", 1f, 1f);
+                cs(l, 3500, "whoosh_long", 0.8f, 0.8f);
+                cs(l, 3400, "airhorn_double", 1f, 0.5f);
+                vn(l, 3400, "entity.generic.explode", 0.6f, 1f);
+                for (int i = 0; i < 3; i++) vn(l, 3400 + i * 150L, "entity.firework_rocket.launch", 0.7f + 0.1f * i, 0.8f);
+                cs(l, 3600, "cheer_short", 1f, 0.7f);
+                cs(l, 3700, "crowd", 1f, 0.8f);
+                // climbing through the sky
+                cs(l, 4000, "engine_loop", 1f, 0.7f);
+                cs(l, 4200, "fire_roar", 0.8f, 0.7f);
+                cs(l, 4500, "rumble_long", 1f, 0.6f);
+                cs(l, 4600, "choir", 0.8f, 0.5f);
+                cs(l, 4700, "warp_whine", 1f, 0.6f);
                 // booster separation
-                cs(l, 2300, "vault_clunk", 1.4f, 0.8f);
-                vn(l, 2300, "block.piston.extend", 1.2f, 0.6f);
-                vn(l, 2300, "entity.firework_rocket.blast", 0.8f, 0.7f);
-                cs(l, 2400, "whoosh", 1.3f, 0.5f);
-                // asteroid flybys + shooting stars
-                long[] fly = {2600, 3500, 4300};
+                cs(l, 4800, "vault_clunk", 1.4f, 0.8f);
+                vn(l, 4800, "block.piston.extend", 1.2f, 0.6f);
+                vn(l, 4800, "entity.firework_rocket.blast", 0.8f, 0.7f);
+                cs(l, 4900, "whoosh", 1.3f, 0.5f);
+                cs(l, 5200, "sparkle_up", 1f, 0.7f);
+                cs(l, 5300, "whoosh_long", 1f, 0.8f);
+                vn(l, 5400, "entity.phantom.swoop", 0.6f, 0.6f);
+                // ---- the shutter closes, mission card, shutter opens
+                cs(l, 5700, "swoosh_short", 0.6f, 0.8f);
+                vn(l, 5800, "block.piston.contract", 0.7f, 0.6f);
+                cs(l, 6150, "vault_thud", 1f, 0.9f);
+                vn(l, 6150, "block.iron_door.close", 0.8f, 0.8f);
+                cs(l, 6250, "sonar", 1f, 0.6f);
+                cs(l, 6250, "static", 1f, 0.4f);
+                cs(l, 6300, "power_up", 1f, 0.7f);
+                for (int i = 0; i < 7; i++) cs(l, 6250 + i * 80L, "tick", 1f + 0.12f * i, 0.5f);
+                cs(l, 6600, "magic_chime", 1f, 0.5f);
+                cs(l, 6800, "vault_clunk", 1.2f, 0.8f);
+                vn(l, 6800, "block.iron_door.open", 0.9f, 0.8f);
+                cs(l, 6850, "swoosh_short", 1.2f, 0.7f);
+                // ---- screen 2: flight to the Moon
+                cs(l, a2, "engine_loop", 1f, 0.6f);
+                cs(l, a2 + 50, "rocket", 1f, 0.8f);
+                cs(l, a2 + 200, "arp_up", 1f, 0.6f);
+                cs(l, a2 + 800, "sparkle_up", 1f, 0.7f);
+                cs(l, a2 + 1200, "choir", 1f, 0.6f);
+                cs(l, a2 + 1600, "arp_up", 1.1f, 0.6f);
+                cs(l, a2 + 1600, "star_twinkle", 1f, 0.7f);
+                cs(l, a2 + 1600, "riser", 1f, 0.7f);
+                cs(l, a2 + 2800, "star_twinkle", 1.1f, 0.7f);
+                cs(l, a2 + 3200, "arp_up", 1.25f, 0.6f);
+                long[] shoot = {500, 1700, 3100};
+                for (long f : shoot) cs(l, a2 + f, "laser", 1.4f, 0.4f);
+                long[] fly = {900, 1800, 2600};
                 for (long f : fly) {
-                    cs(l, f, "swoosh_short", 0.8f, 0.6f);
-                    vn(l, f, "entity.phantom.swoop", 1.5f, 0.5f);
+                    cs(l, a2 + f, "swoosh_short", 0.8f, 0.6f);
+                    vn(l, a2 + f, "entity.phantom.swoop", 1.5f, 0.5f);
                 }
-                long[] shoot = {2100, 3300, 4700};
-                for (long f : shoot) cs(l, f, "laser", 1.4f, 0.4f);
-                // cruise through space
-                cs(l, 2700, "arp_up", 1f, 0.6f);
-                cs(l, 2800, "riser", 1f, 0.6f);
-                cs(l, 3000, "sparkle_up", 1f, 0.7f);
-                cs(l, 3500, "choir", 1f, 0.6f);
-                cs(l, 3600, "star_twinkle", 1f, 0.7f);
-                cs(l, 4000, "arp_up", 1.1f, 0.6f);
-                cs(l, 4000, "engine_loop", 1f, 0.5f);
-                cs(l, 4800, "star_twinkle", 1.1f, 0.7f);
-                cs(l, 5200, "arp_up", 1.25f, 0.6f);
                 // retro burn + touchdown
-                cs(l, 5100, "rocket_ignite", 0.9f, 0.7f);
-                cs(l, 5200, "engine_loop", 1f, 0.5f);
-                cs(l, 6300, "vault_thud", 1.2f, 0.9f);
-                cs(l, 6300, "impact_hit", 1f, 0.6f);
-                cs(l, 6300, "steam_hiss", 1f, 0.7f);
-                vn(l, 6300, "block.anvil.land", 0.7f, 0.6f);
-                cs(l, 6350, "whoosh", 0.7f, 0.4f);
+                cs(l, a2 + 3800, "rocket_ignite", 0.9f, 0.7f);
+                cs(l, a2 + 3900, "engine_loop", 1f, 0.5f);
+                long td = a2 + 4800;
+                cs(l, td, "vault_thud", 1.2f, 0.9f);
+                cs(l, td, "impact_hit", 1f, 0.6f);
+                cs(l, td, "steam_hiss", 1f, 0.7f);
+                vn(l, td, "block.anvil.land", 0.7f, 0.6f);
+                cs(l, td + 50, "whoosh", 0.7f, 0.4f);
                 // flag + celebration
-                cs(l, 6900, "gold_clink", 1.2f, 0.7f);
-                vn(l, 6900, "block.bell.use", 1.0f, 0.8f);
-                cs(l, 7000, "tada", 1f, 0.8f);
-                vn(l, 7000, "entity.player.levelup", 1f, 0.8f);
-                cs(l, 7100, "cheer_short", 1f, 0.7f);
-                vn(l, 7100, "entity.villager.celebrate", 1f, 0.7f);
-                cs(l, 7200, "crowd", 1f, 0.8f);
+                cs(l, td + 600, "gold_clink", 1.2f, 0.7f);
+                vn(l, td + 600, "block.bell.use", 1.0f, 0.8f);
+                cs(l, td + 700, "tada", 1f, 0.8f);
+                vn(l, td + 700, "entity.player.levelup", 1f, 0.8f);
+                cs(l, td + 800, "cheer_short", 1f, 0.7f);
+                vn(l, td + 800, "entity.villager.celebrate", 1f, 0.7f);
+                cs(l, td + 900, "crowd", 1f, 0.8f);
                 // fireworks over the Moon
                 for (int k = 0; k < 4; k++) {
-                    long b = 6400 + k * 600L;
+                    long b = td + 100 + k * 600L;
                     cs(l, b - 420, "firework_whistle", 0.9f + 0.05f * k, 0.6f);
                     cs(l, b, "firework_boom", 1f, 0.9f);
                     vn(l, b, (k % 2 == 0) ? "entity.firework_rocket.large_blast" : "entity.firework_rocket.blast", 1f, 0.8f);
                     cs(l, b + 120, "crackle_long", 1f, 0.5f);
                     vn(l, b + 150, "entity.firework_rocket.twinkle", 1.1f, 0.6f);
                 }
-                cs(l, 8000, "magic_chime", 1f, 0.7f);
-                cs(l, 8200, "jackpot", 1f, 0.8f);
-                cs(l, 8300, "airhorn_double", 1f, 0.6f);
-                cs(l, 9000, "slot_bell", 1f, 0.5f);
+                cs(l, td + 1800, "magic_chime", 1f, 0.7f);
+                cs(l, td + 2000, "jackpot", 1f, 0.8f);
+                cs(l, td + 2100, "airhorn_double", 1f, 0.6f);
+                cs(l, td + 2700, "slot_bell", 1f, 0.5f);
             }
             case 2 -> { // $10B slot machine
                 cs(l, 0, "power_up", 1f, 0.8f);
@@ -702,23 +743,306 @@ final class HudOverlay {
         }
     }
 
-    // ------------------------------------------------ level 1: $1B  TO THE MOON
-    // countdown -> liftoff from Earth -> stage separation -> flight past asteroids -> flip + land on the Moon -> flag + fireworks
-    private static final double LIFTOFF = 1500.0;
-    private static final double FLIGHT = 4800.0;
-    private static final double SEP = 2300.0;
-    private static final double TOUCH = LIFTOFF + FLIGHT; // 6300
+    // ------------------------------------------------ level 1: $1B  TO THE MOON  (two screens)
+    // SCREEN 1: launch pad - preparing, countdown, ignition, huge smoke, blast off through the sky into space
+    // (shutter closes -> mission card -> shutter opens)
+    // SCREEN 2: the flight to the Moon, retro burn, landing, flag, fireworks
+    private static final double TI = 2500.0;        // engines ignite
+    private static final double TL = 3400.0;        // liftoff
+    private static final double SH_CLOSE = 5700.0;  // shutter starts closing
+    private static final double SH_CLOSED = 6200.0;
+    private static final double SH_OPEN = 6800.0;   // shutter starts opening
+    private static final double SH_DONE = 7300.0;
+    private static final double A2 = 6800.0;        // screen 2 starts here
+    private static final double FLIGHT = 4800.0;    // screen 2: time to reach the Moon
 
     private static double smooth(double x) {
         double c = clamp01(x);
         return c * c * (3 - 2 * c);
     }
 
+    private static double easeInOut(double x) {
+        double c = clamp01(x);
+        return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+    }
+
+    private static int lerpRgb(int a, int b, double f) {
+        double k = clamp01(f);
+        int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+        int br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+        return ((int) (ar + (br - ar) * k) << 16) | ((int) (ag + (bg - ag) * k) << 8) | (int) (ab + (bb - ab) * k);
+    }
+
+    /** Soft smoke puff: a circle drawn in thick rows so big clouds stay cheap. */
+    private static void puff(GuiGraphicsExtractor g, double cx, double cy, double r, int rgb, double alpha) {
+        if (r < 1 || alpha <= 0.01) return;
+        int ri = (int) r;
+        int stride = Math.max(1, ri / 10);
+        int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        for (int dy = -ri; dy <= ri; dy += stride) {
+            int rowY = (int) cy + dy;
+            if (rowY + stride < 0 || rowY >= screenH) continue;
+            double half = Math.sqrt(Math.max(0, r * r - (double) dy * dy));
+            g.fill((int) (cx - half), rowY, (int) (cx + half) + 1, rowY + stride, argb(rgb, alpha));
+        }
+    }
+
+    private static void sceneRocket(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
+        if (t < SH_CLOSED) sceneLaunch(g, font, w, h, t, fade, s);
+        else if (t >= A2) sceneMoon(g, font, w, h, t - A2, fade, s);
+        shutter(g, font, w, h, t, fade);
+    }
+
+    // ================================================================ SCREEN 1: the launch pad
+    private static void sceneLaunch(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
+        int u = Math.max(3, h / 90);
+        double sc = h / 360.0;
+        double gy = h * 0.86;
+        double px = w * 0.5;
+        double y0 = gy - 11 * u;                  // rocket center while it sits on the pad
+        double acc = h * 0.55;
+        double cap = h * 0.46;                    // the rocket stops climbing on screen here; the camera follows it
+        double tl = (t - TL) / 1000.0;
+        double alt = tl > 0 ? 0.5 * acc * tl * tl : 0;
+        double extra = tl > 1.9 ? (tl - 1.9) * (tl - 1.9) * h * 1.6 : 0;
+        double cam = Math.max(0, alt - cap);
+        double ry = y0 - Math.min(alt, cap) - extra;
+        double altitude = clamp01(cam / (h * 1.5));    // 0 = ground ... 1 = space
+
+        double shk = 0;
+        if (t >= TI) shk = u * (0.15 + 0.5 * clamp01((t - TI) / (TL - TI))) * (1 - clamp01((t - TL - 1200) / 1000.0));
+        Matrix3x2fStack m = g.pose();
+        m.pushMatrix();
+        m.translate((float) (Math.sin(t * 1.3) * shk), (float) (Math.cos(t * 1.7) * shk));
+
+        // ---- sky: dawn at the horizon, deep blue above, black in space
+        int bands = 28;
+        for (int i = 0; i < bands; i++) {
+            double yc = (i + 0.5) * h / bands;
+            double f = clamp01(1 - ((gy + cam) - yc) / (h * 0.95));
+            int c = lerpRgb(lerpRgb(0x16275F, 0xFF8A50, f * f), 0x02030A, Math.pow(altitude, 0.7));
+            int y1 = i == 0 ? -20 : (int) (h * i / (double) bands);
+            int y2 = i == bands - 1 ? h + 20 : (int) (h * (i + 1) / (double) bands) + 1;
+            g.fill(-20, y1, w + 20, y2, argb(c, fade));
+        }
+        if (altitude > 0.3) {
+            Random rs = new Random(s.seed + 61);
+            for (int i = 0; i < 90; i++) {
+                int sx = (int) (rs.nextDouble() * w);
+                int sy = (int) (rs.nextDouble() * h * 0.9);
+                double tw = 0.5 + 0.5 * Math.sin(t / 220.0 + i);
+                g.fill(sx, sy, sx + 2, sy + 2, argb(0xFFFFFF, fade * clamp01((altitude - 0.3) / 0.5) * (0.4 + 0.6 * tw)));
+            }
+        }
+        double sunY = gy + cam - h * 0.06;
+        if (sunY < h + 40 && altitude < 0.8) {
+            double sa = fade * (1 - clamp01(altitude / 0.6));
+            disc(g, w * 0.78, sunY, u * 14, 0xFFB060, sa * 0.12);
+            disc(g, w * 0.78, sunY, u * 9, 0xFFD27A, sa * 0.25);
+            disc(g, w * 0.78, sunY, u * 5, 0xFFF0C0, sa);
+        }
+        double hy = gy + cam;
+        if (hy < h + 40) {
+            Random rm = new Random(s.seed + 62);
+            for (int i = 0; i < 12; i++) {
+                double mx = (i + rm.nextDouble() * 0.6) * w / 11.0;
+                int mh = (int) (h * (0.05 + 0.08 * rm.nextDouble()));
+                int mw = (int) (w * (0.08 + 0.07 * rm.nextDouble()));
+                for (int r2 = 0; r2 < mh; r2 += 3) {
+                    int half = mw * (mh - r2) / mh / 2;
+                    g.fill((int) mx - half, (int) hy - r2 - 3, (int) mx + half, (int) hy - r2, argb(0x2A2438, fade * 0.9));
+                }
+            }
+        }
+        // clouds streak past as it speeds up
+        if (altitude < 0.8) {
+            Random rc = new Random(s.seed + 63);
+            double streak = u * (1.4 + 2.5 * clamp01(tl / 1.5));
+            for (int i = 0; i < 9; i++) {
+                double cwx = rc.nextDouble() * w;
+                double above = h * (0.12 + 0.85 * rc.nextDouble());
+                double pf = 0.6 + 0.4 * rc.nextDouble();
+                double cyy = gy - above + cam * pf;
+                double ca = fade * (1 - altitude * 1.3) * 0.5;
+                for (int k = 0; k < 4; k++) {
+                    double rx = u * (6 + rc.nextDouble() * 4);
+                    if (ca > 0.01) ellipse(g, cwx + (k - 1.5) * u * 4, cyy + (k % 2) * u, rx, streak, 0xFFFFFF, ca);
+                }
+            }
+        }
+
+        // ---- ground, concrete pad, flame trench, launch tower
+        double gyS = gy + cam;
+        if (gyS < h + 40) {
+            g.fill(-20, (int) gyS, w + 20, h + 20, argb(0x24301F, fade));
+            g.fill(-20, (int) gyS, w + 20, (int) gyS + u, argb(0x3F5A32, fade));
+            g.fill((int) (px - 13 * u), (int) gyS, (int) (px + 13 * u), (int) gyS + 5 * u, argb(0x7A7E88, fade));
+            g.fill((int) (px - 13 * u), (int) gyS, (int) (px + 13 * u), (int) gyS + 2, argb(0xA8ACB6, fade));
+            g.fill((int) (px - 4 * u), (int) gyS + 2, (int) (px + 4 * u), (int) gyS + 5 * u, argb(0x15161B, fade));
+            int steel = 0x9AA0AC;
+            int tx = (int) (px - 16 * u);
+            int th = 28 * u;
+            g.fill(tx, (int) gyS - th, tx + u, (int) gyS, argb(steel, fade));
+            g.fill(tx + 4 * u, (int) gyS - th, tx + 5 * u, (int) gyS, argb(steel, fade));
+            for (int yy = 0; yy < th - 3 * u; yy += 3 * u) {
+                g.fill(tx, (int) gyS - yy - u, tx + 5 * u, (int) gyS - yy, argb(steel, fade));
+                boolean dirR = (yy / (3 * u)) % 2 == 0;
+                for (int k = 0; k < 3; k++) {
+                    int bx = tx + u + (dirR ? k : 2 - k) * u;
+                    g.fill(bx, (int) gyS - yy - (k + 2) * u, bx + u, (int) gyS - yy - (k + 1) * u, argb(0x7C828E, fade));
+                }
+            }
+            if (((int) (t / 300.0)) % 2 == 0) g.fill(tx + u, (int) gyS - th - u, tx + 4 * u, (int) gyS - th, argb(0xFF3030, fade));
+            // swing arms that hold the rocket until just before ignition
+            double armProg = clamp01((t - 2000) / 350.0);
+            int armLen = (int) (6 * u * (1 - armProg));
+            if (armLen > 0) {
+                for (int hh : new int[]{8 * u, 3 * u}) {
+                    int ay = (int) (y0 + cam) - hh;
+                    g.fill(tx + 5 * u, ay, tx + 5 * u + armLen, ay + u, argb(0xB8BEC8, fade));
+                }
+            }
+        }
+
+        // ---- fuel vapor venting while it waits
+        if (t >= 600 && t < TL + 600) {
+            for (int k = 0; k < 30; k++) {
+                double age = t - (600 + k * 150.0);
+                if (age < 0 || age > 1700) continue;
+                int dir = (k % 2 == 0) ? 1 : -1;
+                double vx = px + dir * (5 * u + age / 1000.0 * 4 * u);
+                double vy = y0 + cam - (4 + (k % 4) * 3) * u - age / 1000.0 * 3 * u;
+                puff(g, vx, vy, u * (0.8 + age / 600.0), 0xFFFFFF, fade * 0.5 * (1 - age / 1700.0));
+            }
+        }
+
+        // ---- ignition sparks + glow on the pad
+        if (t >= TI && t < TL + 800) {
+            Random rk = new Random(s.seed + 64);
+            for (int i = 0; i < 28; i++) {
+                double tt = (t - (TI + i * 35.0)) / 1000.0;
+                double dir = rk.nextBoolean() ? 1 : -1;
+                double ang = 0.2 + rk.nextDouble() * 1.0;
+                double v = (120 + rk.nextDouble() * 240) * sc;
+                if (tt < 0 || tt > 1.2) continue;
+                double sxp = px + dir * Math.cos(ang) * v * tt;
+                double syp = gy + cam - u - Math.sin(ang) * v * tt + 0.5 * 500 * sc * tt * tt;
+                if (syp > gy + cam) continue;
+                g.fill((int) sxp, (int) syp, (int) sxp + 3, (int) syp + 3, argb(i % 2 == 0 ? 0xFFE060 : 0xFF8A1A, fade * (1 - tt / 1.2)));
+            }
+        }
+        if (t >= TI && alt < 3 * u + 1) {
+            ellipse(g, px, gy + cam, u * 14, u * 3, 0xFF8A1A, fade * (0.30 + 0.15 * Math.sin(t / 60.0)));
+        }
+
+        // ---- HUGE smoke: billows along the ground, then trails up behind the rocket
+        for (int k = 0; k < 46; k++) {
+            double te = TI + k * 70.0;
+            double age = t - te;
+            if (age < 0 || age > 3800) continue;
+            int dir = (k % 2 == 0) ? 1 : -1;
+            double x;
+            double y;
+            double rad;
+            if (te < TL) {
+                double spread = age * 0.10 * sc * (0.6 + 0.4 * ((k % 5) / 4.0));
+                x = px + dir * (3 * u + spread);
+                y = gy + cam - u * (1.5 + age * 0.0016) - u * (k % 3);
+                rad = Math.min(u * 20, u * (2.5 + age / 90.0));
+            } else {
+                double tte = (te - TL) / 1000.0;
+                double wAlt = 0.5 * acc * tte * tte + (tte > 1.9 ? (tte - 1.9) * (tte - 1.9) * h * 1.6 : 0);
+                x = px + Math.sin(k * 1.7) * u * 1.5 + dir * age * 0.012 * sc * 4;
+                y = (y0 + 11 * u) - wAlt + cam;
+                rad = Math.min(u * 14, u * (1.5 + age / 140.0));
+            }
+            int col = age < 350 ? 0xFFC27A : (age < 1200 ? 0xF2F2F6 : 0xBDBDC8);
+            puff(g, x, y, rad, col, fade * 0.75 * Math.pow(1 - age / 3800.0, 1.3));
+        }
+
+        // ---- the two side boosters fall away
+        double tSep = TL + 1400;
+        if (t >= tSep && t < tSep + 1800) {
+            double wa = 0.5 * acc * 1.4 * 1.4;
+            double bt2 = (t - tSep) / 1000.0;
+            for (int side = -1; side <= 1; side += 2) {
+                double bx = px + side * (7 * u + 10 * u * bt2);
+                double by = y0 - wa + cam + 2 * u * bt2 + 0.5 * 40 * u * bt2 * bt2;
+                g.fill((int) (bx - u), (int) (by - 4 * u), (int) (bx + u), (int) (by + 10 * u), argb(0xE53935, fade));
+                g.fill((int) (bx - u), (int) by, (int) (bx + u), (int) (by + u), argb(0xFFFFFF, fade));
+                if (bt2 < 0.3) g.fill((int) (bx - u / 2), (int) (by + 10 * u), (int) (bx + u / 2), (int) (by + 14 * u), argb(0xFF8A1A, fade));
+            }
+        }
+
+        // ---- the rocket, payer's face in the porthole
+        double flame = t < TI ? 0.0 : (t < TL ? 0.3 + 0.7 * clamp01((t - TI) / (TL - TI)) * 0.6 : 1.0 + 0.6 * clamp01(tl));
+        if (ry > -22 * u) {
+            drawRocket(g, font, s.player, (int) px, (int) ry, u, t, fade, t < tSep, flame, false);
+        }
+
+        // ---- text
+        if (fade > 0.05) {
+            if (t >= 300 && t < 2800) {
+                int n = 5 - (int) ((t - 300) / 500.0);
+                float cs2 = (float) (6 - 1.5 * (((t - 300) % 500.0) / 500.0));
+                centered(g, font, "T-" + n, w * 0.82, h * 0.70, cs2, argb(n <= 2 ? 0xFF6A00 : 0xFFFFFF, fade));
+            }
+            String msg = t < TI ? "PREPARING FOR LAUNCH" : (t < TL ? "IGNITION!" : (t < 5000 ? "LIFTOFF!" : "ENTERING SPACE..."));
+            boolean flash = ((int) (t / 150.0)) % 2 == 0;
+            centered(g, font, msg, w * 0.5, h * 0.94, 2.6f, argb((t >= TI && t < TL + 1000 && !flash) ? 0xFF8A1A : 0xFFFFFF, fade));
+        }
+        m.popMatrix();
+    }
+
+    // ================================================================ the shutter between the two screens
+    private static void shutter(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade) {
+        if (t < SH_CLOSE || t >= SH_DONE) return;
+        double p;
+        if (t < SH_CLOSED) p = easeInOut((t - SH_CLOSE) / (SH_CLOSED - SH_CLOSE));
+        else if (t < SH_OPEN) p = 1;
+        else p = 1 - easeInOut((t - SH_OPEN) / (SH_DONE - SH_OPEN));
+        int half = (int) (h * 0.5 * p) + (p > 0.99 ? 2 : 0);
+        g.fill(-20, -20, w + 20, half, argb(0x06080F, fade));
+        g.fill(-20, h - half, w + 20, h + 20, argb(0x06080F, fade));
+        if (p > 0.01 && p < 0.99) {
+            g.fill(-20, half - 2, w + 20, half, argb(0x5AD8FF, fade));
+            g.fill(-20, h - half, w + 20, h - half + 2, argb(0x5AD8FF, fade));
+        }
+        if (p > 0.98 && fade > 0.05) {
+            // mission-control card: blueprint grid, Earth -> Moon trajectory, mission clock
+            for (int x = 0; x < w; x += 24) g.fill(x, 0, x + 1, h, argb(0x5AD8FF, fade * 0.06));
+            for (int y = 0; y < h; y += 24) g.fill(0, y, w, y + 1, argb(0x5AD8FF, fade * 0.06));
+            double pr = clamp01((t - SH_CLOSED) / (SH_OPEN - SH_CLOSED));
+            double ex = w * 0.25, mx = w * 0.75, by = h * 0.80;
+            double ctrlX = w * 0.5, ctrlY = h * 0.60;
+            disc(g, ex, by, h * 0.045, 0x1E5AA8, fade);
+            disc(g, ex - h * 0.01, by - h * 0.01, h * 0.02, 0x2E8B3F, fade);
+            disc(g, mx, by, h * 0.03, 0xD8D8DE, fade);
+            double hx = ex, hy2 = by;
+            for (int i = 0; i <= 40; i++) {
+                double q = i / 40.0;
+                if (q > pr) break;
+                double ax = (1 - q) * (1 - q) * ex + 2 * (1 - q) * q * ctrlX + q * q * mx;
+                double ay = (1 - q) * (1 - q) * by + 2 * (1 - q) * q * ctrlY + q * q * by;
+                g.fill((int) ax, (int) ay, (int) ax + 3, (int) ay + 3, argb(i % 2 == 0 ? 0x5AD8FF : 0xFFFFFF, fade));
+                hx = ax;
+                hy2 = ay;
+            }
+            g.fill((int) hx - 1, (int) hy2 - 3, (int) hx + 3, (int) hy2 + 4, argb(0xFFFFFF, fade));
+            g.fill((int) hx - 1, (int) hy2 - 6, (int) hx + 3, (int) hy2 - 3, argb(0xE53935, fade));
+            centered(g, font, "TRANSLUNAR INJECTION", w * 0.5, h * 0.57, 2.4f, argb(0x5AD8FF, fade));
+            if (((int) (t / 200.0)) % 2 == 0) centered(g, font, "LEAVING EARTH ORBIT...", w * 0.5, h * 0.65, 1.9f, argb(0xFFD700, fade));
+            int secs = (int) (pr * 72 * 3600);
+            String clock = String.format(Locale.ROOT, "T+ %02d:%02d:%02d", secs / 3600, (secs / 60) % 60, secs % 60);
+            centered(g, font, clock, w * 0.5, h * 0.93, 2.6f, argb(0xFFFFFF, fade));
+        }
+    }
+
+    // ================================================================ SCREEN 2: flight to the Moon and landing
     /** Rocket center + rotation along the arc from Earth to the Moon. returns {x, y, rotation, progress}. */
     private static double[] rocketPos(double t, int w, int h, int u, double moonTopY) {
-        double p0x = w * 0.14, p0y = h * 0.80 - 11 * u;
-        if (t < LIFTOFF) return new double[]{p0x, p0y, 0.0, 0.0};
-        double s = smooth((t - LIFTOFF) / FLIGHT);
+        double s = smooth(t / FLIGHT);
+        double p0x = w * 0.12, p0y = h * 1.10;
         double p1x = w * 0.14, p1y = -h * 0.10;
         double p2x = w * 0.84, p2y = -h * 0.08;
         double p3x = w * 0.84, p3y = moonTopY - 11 * u;
@@ -732,13 +1056,15 @@ final class HudOverlay {
         return new double[]{x, y, rot, s};
     }
 
-    private static void sceneRocket(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
+    private static void sceneMoon(GuiGraphicsExtractor g, Font font, int w, int h, double t, double fade, Show s) {
         int u = Math.max(3, h / 90);
         double mr = Math.min(h * 0.20, w * 0.12);
         double mcx = w * 0.84, mcy = h * 0.70;
         double moonTop = mcy - mr;
-        double flightP = clamp01((t - LIFTOFF) / FLIGHT);
+        double flightP = clamp01(t / FLIGHT);
         double warp = Math.sin(Math.PI * flightP);
+
+        g.fill(-20, -20, w + 20, h + 20, argb(0x02030A, fade));
 
         // ---- starfield (drifts faster mid-flight)
         Random rs = new Random(s.seed + 1);
@@ -754,7 +1080,6 @@ final class HudOverlay {
             g.fill((int) (xx * w), (int) (y0 * h), (int) (xx * w) + sz, (int) (y0 * h) + sz,
                 argb(0xFFFFFF, fade * (0.35 + 0.65 * tw) * depth));
         }
-        // warp streaks
         if (warp > 0.05) {
             Random rl = new Random(s.seed + 2);
             for (int i = 0; i < 26; i++) {
@@ -766,8 +1091,7 @@ final class HudOverlay {
                 g.fill((int) (xx * w), (int) y0, (int) (xx * w) + len, (int) y0 + 1, argb(0xBFD8FF, fade * 0.35 * warp));
             }
         }
-        // shooting stars
-        double[] shoot = {2100, 3300, 4700};
+        double[] shoot = {500, 1700, 3100};
         for (int i = 0; i < 3; i++) {
             double tt = (t - shoot[i]) / 600.0;
             if (tt < 0 || tt > 1) continue;
@@ -780,7 +1104,7 @@ final class HudOverlay {
         }
 
         // ---- the Moon (grows as we approach)
-        double appr = 0.5 + 0.5 * (1 - Math.pow(1 - clamp01((t - 1000) / 5300.0), 2));
+        double appr = 0.5 + 0.5 * (1 - Math.pow(1 - clamp01(t / FLIGHT), 2));
         double rm = mr * appr;
         disc(g, mcx, mcy, rm * 1.18, 0xBFD0FF, fade * 0.10);
         disc(g, mcx, mcy, rm * 1.08, 0xBFD0FF, fade * 0.12);
@@ -792,10 +1116,10 @@ final class HudOverlay {
             disc(g, mcx + cr[0] * rm - cr[2] * rm * 0.15, mcy + cr[1] * rm - cr[2] * rm * 0.15, cr[2] * rm * 0.75, 0xC8C8CF, fade);
         }
 
-        // ---- Earth, sinking away after liftoff
+        // ---- Earth, just left behind, sinking away
         double ex = w * 0.14;
         double er = h * 0.50;
-        double ey = h * 1.30 + h * 0.40 * smooth((t - LIFTOFF) / 4000.0);
+        double ey = h * 1.12 + h * 0.55 * smooth(t / 4000.0);
         disc(g, ex, ey, er * 1.06, 0x6AA8FF, fade * 0.25);
         disc(g, ex, ey, er, 0x1E5AA8, fade);
         Random re = new Random(s.seed + 3);
@@ -811,7 +1135,7 @@ final class HudOverlay {
         }
 
         // ---- asteroids drifting past
-        double[] astT = {2600, 3500, 4300};
+        double[] astT = {900, 1800, 2600};
         for (int i = 0; i < 3; i++) {
             double tt = (t - astT[i]) / 2600.0;
             if (tt < 0 || tt > 1) continue;
@@ -827,22 +1151,10 @@ final class HudOverlay {
             disc(g, ax + ar * 0.3, ay + ar * 0.2, ar * 0.25, 0x4F483F, fade);
         }
 
-        // ---- launch pad steam
-        if (t >= 1300 && t < 3200) {
-            double tt = (t - 1300) / 1900.0;
-            double gy = h * 0.80;
-            for (int i = 0; i < 12; i++) {
-                int dir = (i % 2 == 0) ? 1 : -1;
-                double k = 0.4 + (i / 2) * 0.18;
-                disc(g, w * 0.14 + dir * (tt * w * 0.12 * k * 1.6 + u * 3), gy - u * (1 + (i % 3)),
-                    u * (2 + 4 * tt) * (0.8 + 0.1 * (i % 4)), 0xE8E8F0, fade * 0.55 * (1 - tt));
-            }
-        }
-
         double[] pos = rocketPos(t, w, h, u, moonTop);
 
         // ---- smoke trail following the rocket's path
-        if (t >= 1300 && t < TOUCH + 300) {
+        if (t < FLIGHT + 300) {
             for (int j = 1; j <= 14; j++) {
                 double[] pj = rocketPos(Math.max(0, t - j * 55.0), w, h, u, moonTop);
                 double nx = pj[0] - 12 * u * Math.sin(pj[2]);
@@ -851,32 +1163,18 @@ final class HudOverlay {
             }
         }
 
-        // ---- the two side boosters fall away
-        if (t >= SEP && t < SEP + 1800) {
-            double[] ps = rocketPos(SEP, w, h, u, moonTop);
-            double tt = (t - SEP) / 1000.0;
-            for (int side = -1; side <= 1; side += 2) {
-                double bx = ps[0] + side * (7 * u + 10 * u * tt);
-                double by = ps[1] + 2 * u * tt + 0.5 * 40 * u * tt * tt;
-                g.fill((int) (bx - u), (int) (by - 4 * u), (int) (bx + u), (int) (by + 10 * u), argb(0xE53935, fade));
-                g.fill((int) (bx - u), (int) by, (int) (bx + u), (int) (by + u), argb(0xFFFFFF, fade));
-                if (tt < 0.3) g.fill((int) (bx - u / 2), (int) (by + 10 * u), (int) (bx + u / 2), (int) (by + 14 * u), argb(0xFF8A1A, fade));
-            }
-        }
-
         // ---- the rocket (tilts along its path), payer's face in the porthole
-        double flameScale = t < 1300 ? 0.0 : (t < TOUCH ? 1.0 : Math.max(0.0, 1 - (t - TOUCH) / 250.0));
-        double vib = t < LIFTOFF ? Math.sin(t / 18.0) * u * 0.25 * clamp01((t - 800) / 700.0) : 0;
+        double flameScale = t < FLIGHT ? 1.0 : Math.max(0.0, 1 - (t - FLIGHT) / 250.0);
         Matrix3x2fStack m = g.pose();
         m.pushMatrix();
-        m.translate((float) (pos[0] + vib), (float) pos[1]);
+        m.translate((float) pos[0], (float) pos[1]);
         m.rotate((float) pos[2]);
-        drawRocket(g, font, s.player, 0, 0, u, t, fade, t < SEP, flameScale, t >= TOUCH);
+        drawRocket(g, font, s.player, 0, 0, u, t, fade, false, flameScale, t >= FLIGHT);
         m.popMatrix();
 
         // ---- touchdown: dust puffs rolling across the surface
-        if (t >= TOUCH && t < TOUCH + 1400) {
-            double tt = (t - TOUCH) / 1400.0;
+        if (t >= FLIGHT && t < FLIGHT + 1400) {
+            double tt = (t - FLIGHT) / 1400.0;
             for (int i = 0; i < 18; i++) {
                 int dir = (i % 2 == 0) ? 1 : -1;
                 int k = i / 2;
@@ -887,28 +1185,28 @@ final class HudOverlay {
         }
 
         // ---- planting the flag (shows the amount)
-        if (t >= 6900) {
+        if (t >= FLIGHT + 600) {
             double dxF = 11 * u;
             double sy = mcy - Math.sqrt(Math.max(0, mr * mr - dxF * dxF));
-            double px = mcx + dxF;
-            double ph = (1 - Math.pow(1 - clamp01((t - 6900) / 600.0), 3)) * 14 * u;
+            double fxp = mcx + dxF;
+            double ph = (1 - Math.pow(1 - clamp01((t - FLIGHT - 600) / 600.0), 3)) * 14 * u;
             int pt = Math.max(1, u / 3);
-            g.fill((int) px - pt, (int) (sy - ph), (int) px + pt, (int) sy, argb(0xDDDDDD, fade));
-            double wf = clamp01((t - 7400) / 500.0);
+            g.fill((int) fxp - pt, (int) (sy - ph), (int) fxp + pt, (int) sy, argb(0xDDDDDD, fade));
+            double wf = clamp01((t - FLIGHT - 1100) / 500.0);
             if (wf > 0.02) {
                 int fw = (int) (9 * u * wf);
                 int fy = (int) (sy - 14 * u);
-                g.fill((int) px + pt, fy, (int) px + pt + fw, fy + 6 * u, argb(0xB8860B, fade));
-                g.fill((int) px + pt + 1, fy + 1, (int) px + pt + Math.max(2, fw - 1), fy + 6 * u - 1, argb(0xFFD700, fade));
+                g.fill((int) fxp + pt, fy, (int) fxp + pt + fw, fy + 6 * u, argb(0xB8860B, fade));
+                g.fill((int) fxp + pt + 1, fy + 1, (int) fxp + pt + Math.max(2, fw - 1), fy + 6 * u - 1, argb(0xFFD700, fade));
                 if (wf > 0.9) {
-                    centered(g, font, PayParser.format(s.amount), px + pt + fw / 2.0, fy + 3 * u, 1.6f, argb(0x222222, fade));
+                    centered(g, font, PayParser.format(s.amount), fxp + pt + fw / 2.0, fy + 3 * u, 1.6f, argb(0x222222, fade));
                 }
             }
         }
 
         // ---- fireworks over the Moon after landing
         for (int k = 0; k < 4; k++) {
-            double bt = t - (6400 + k * 600.0);
+            double bt = t - (FLIGHT + 100 + k * 600.0);
             if (bt < 0 || bt >= 1100) continue;
             Random r = new Random(s.seed + k * 31L);
             double bx = w * (0.45 + 0.50 * r.nextDouble());
@@ -928,18 +1226,11 @@ final class HudOverlay {
             }
         }
 
-        // ---- big text: countdown, liftoff, flight, landed
+        // ---- text
         if (fade > 0.05) {
-            if (t < LIFTOFF) {
-                int n = 3 - (int) (t / 500.0);
-                float sc = (float) (7 - 2 * ((t % 500.0) / 500.0));
-                centered(g, font, String.valueOf(n), w * 0.5, h * 0.70, sc, argb(n == 1 ? 0xFF6A00 : 0xFFFFFF, fade));
-            } else if (t < 2300) {
-                boolean flash = ((int) (t / 120.0)) % 2 == 0;
-                centered(g, font, "LIFTOFF!", w * 0.5, h * 0.70, 4.5f, argb(flash ? 0xFF8A1A : 0xFFFFFF, fade));
-            } else if (t < 6300) {
+            if (t >= 600 && t < FLIGHT) {
                 centered(g, font, "TO THE MOON!", w * 0.5, h * 0.92, (float) (2.8 + Math.sin(t / 130.0) * 0.2), argb(0xFF7A1A, fade));
-            } else if (t > 6500) {
+            } else if (t > FLIGHT + 200) {
                 boolean alt = ((int) (t / 300.0)) % 2 == 0;
                 centered(g, font, "WE HAVE LANDED!", w * 0.5, h * 0.92, 2.8f, argb(alt ? 0xFFFFFF : 0xFFD700, fade));
             }
