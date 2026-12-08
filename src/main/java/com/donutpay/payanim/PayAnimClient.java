@@ -1,22 +1,31 @@
 package com.donutpay.payanim;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.Locale;
 
 public class PayAnimClient implements ClientModInitializer {
     private static int testTier = -1;
-    // steps through every level, including the $500M vault show
-    private static final double[] TEST_AMOUNTS = {1.5e6, 1.5e7, 1.5e8, 5.0e8, 1.5e9, 1.5e10, 1.5e11, 1.0e12};
+    // steps through every animation with !testpay next
+    private static final double[] TEST_AMOUNTS = {1.5e6, 1.5e8, 5.0e8, 1.5e9, 1.5e10, 1.5e11, 1.0e12};
+
+    private static KeyMapping menuKey;
+    private static volatile boolean pendingOpen;
 
     @Override
     public void onInitializeClient() {
         PayParser.loadConfig();
+        AnimConfig.load();
         HudOverlay.register();
+        registerKey();
 
         // Only server/system messages (not normal player chat) are checked, so players can't fake payments.
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -25,13 +34,15 @@ public class PayAnimClient implements ClientModInitializer {
             if (p != null) SceneManager.play(p.amount(), p.player());
         });
 
-        // Test without anyone paying you:
-        //   !testpay 5M            (uses YOUR name/face)
-        //   !testpay 5M Notch      (uses that player's face if they are in the tab list)
-        //   !testpay next          (steps through every level)
         ClientSendMessageEvents.ALLOW_CHAT.register(msg -> {
             String m = msg.trim();
-            if (!m.toLowerCase(Locale.ROOT).startsWith("!testpay")) return true;
+            String low = m.toLowerCase(Locale.ROOT);
+            if (low.startsWith("!payanim")) {
+                handlePayAnim(m.substring(8).trim());
+                return false;
+            }
+            if (!low.startsWith("!testpay")) return true;
+            // !testpay 5M | !testpay 5M Notch | !testpay next
             String[] parts = m.substring(8).trim().split("\\s+");
             String first = parts.length > 0 ? parts[0] : "";
             String testName = parts.length > 1 ? parts[1] : null;
@@ -53,5 +64,88 @@ public class PayAnimClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(SceneManager::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (menuKey != null) {
+                while (menuKey.consumeClick()) pendingOpen = true;
+            }
+            if (pendingOpen) {
+                pendingOpen = false;
+                if (mc.level != null && mc.gui.screen() == null) PayAnimMenu.open();
+            }
+        });
+    }
+
+    /** Key to open the menu (default J, rebind in Options > Controls). Registered through reflection so a renamed
+     *  Fabric helper class can never break the build; the chat command !payanim always works. */
+    private static void registerKey() {
+        try {
+            KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("payanim", "menu"));
+            KeyMapping km = new KeyMapping("key.payanim.open_menu", InputConstants.Type.KEYSYM, InputConstants.KEY_J, cat);
+            String[][] helpers = {
+                {"net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper", "registerKeyMapping"},
+                {"net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper", "registerKeyBinding"}
+            };
+            for (String[] hp : helpers) {
+                try {
+                    Class<?> c = Class.forName(hp[0]);
+                    c.getMethod(hp[1], KeyMapping.class).invoke(null, km);
+                    menuKey = km;
+                    return;
+                } catch (Throwable ignored) {
+                    // try the next helper name
+                }
+            }
+            PayParser.LOGGER.warn("[PayAnim] Could not register the menu key; use the chat command !payanim instead");
+        } catch (Throwable e) {
+            PayParser.LOGGER.warn("[PayAnim] Menu key setup failed; use the chat command !payanim instead", e);
+        }
+    }
+
+    // ------------------------------------------------------------------ chat commands
+    private static void say(String text) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[PayAnim] " + text));
+    }
+
+    private static void handlePayAnim(String args) {
+        String[] p = args.isEmpty() ? new String[0] : args.split("\\s+");
+        String cmd = p.length > 0 ? p[0].toLowerCase(Locale.ROOT) : "menu";
+        switch (cmd) {
+            case "menu", "open" -> pendingOpen = true;
+            case "list" -> {
+                for (int i = 0; i < AnimConfig.COUNT; i++) {
+                    say(AnimConfig.KEYS[i] + ": " + AnimConfig.range(i) + (AnimConfig.on[i] ? "" : "  (off)"));
+                }
+            }
+            case "reset" -> {
+                AnimConfig.reset();
+                AnimConfig.save();
+                say("All price ranges are back to the defaults.");
+            }
+            case "on", "off" -> {
+                int i = p.length > 1 ? AnimConfig.indexOf(p[1]) : -1;
+                if (i < 0) {
+                    say("Usage: !payanim " + cmd + " <toast|wheel|vault|moon|slots|meteor|blackhole>");
+                } else {
+                    AnimConfig.on[i] = cmd.equals("on");
+                    AnimConfig.save();
+                    say(AnimConfig.NAMES[i] + " is now " + (AnimConfig.on[i] ? "ON" : "OFF"));
+                }
+            }
+            case "set" -> {
+                int i = p.length > 3 ? AnimConfig.indexOf(p[1]) : -1;
+                Double lo = p.length > 3 ? PayParser.parseBare(p[2]) : null;
+                String hiText = p.length > 3 ? p[3].toLowerCase(Locale.ROOT) : "";
+                Double hi = (hiText.equals("max") || hiText.equals("inf") || hiText.equals("none") || hiText.equals("nolimit"))
+                    ? Double.valueOf(AnimConfig.INF) : (p.length > 3 ? PayParser.parseBare(p[3]) : null);
+                if (i < 0 || lo == null || hi == null || !AnimConfig.setRange(i, lo, hi)) {
+                    say("Usage: !payanim set <toast|wheel|vault|moon|slots|meteor|blackhole> <min> <max|none>   e.g. !payanim set blackhole 1B none");
+                } else {
+                    AnimConfig.save();
+                    say(AnimConfig.NAMES[i] + " now plays from " + PayParser.format(AnimConfig.min[i]) + " up to " + AnimConfig.fmt(AnimConfig.max[i]));
+                }
+            }
+            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset");
+        }
     }
 }

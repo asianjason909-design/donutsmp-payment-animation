@@ -43,7 +43,7 @@ final class HudOverlay {
     private record Cue(long at, SoundEvent sound, float pitch, float vol) {}
     private record Pending(long at, SoundEvent sound, float pitch, float vol) {}
 
-    private static final class Show {
+    static final class Show {
         final String player;
         final double amount;
         final int level;
@@ -61,15 +61,19 @@ final class HudOverlay {
         }
     }
 
-    private static final class Toast {
+    static final class Toast {
         final String name;
         final double amount;
         final long start;
 
         Toast(String name, double amount) {
+            this(name, amount, System.currentTimeMillis());
+        }
+
+        Toast(String name, double amount, long start) {
             this.name = name;
             this.amount = amount;
-            this.start = System.currentTimeMillis();
+            this.start = start;
         }
     }
 
@@ -80,6 +84,39 @@ final class HudOverlay {
 
     private HudOverlay() {}
 
+    // ---------------------------------------------------------------- API used by the menu (PayAnimMenu)
+
+    static Show newShow(String player, double amount, int level) {
+        Show s = new Show(player, amount, level);
+        s.start = System.currentTimeMillis();
+        return s;
+    }
+
+    static long durationOf(int level) {
+        return DURATION[Math.max(0, Math.min(DURATION.length - 1, level))];
+    }
+
+    static int cueCountOf(int level) {
+        return cues(level).length;
+    }
+
+    static void drawToastPreview(GuiGraphicsExtractor g, String name, double amount, long startMs) {
+        List<Toast> one = new ArrayList<>();
+        one.add(new Toast(name, amount, startMs));
+        drawToasts(g, one);
+    }
+
+    static long toastDuration() {
+        return TOAST_MS;
+    }
+
+    /** Menu click sounds (custom sounds from the mod). */
+    static void uiSound(String name, float pitch, float vol) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        playNow(mc, Sfx.get(name), pitch, vol);
+    }
+
     static void register() {
         HudElementRegistry.attachElementBefore(
             VanillaHudElements.CHAT,
@@ -87,11 +124,11 @@ final class HudOverlay {
             (graphics, tickCounter) -> render(graphics));
     }
 
-    /** Full-screen show. tier = floor(log10(amount)); 8 = $100M ... 12 = $1T */
-    static void start(String player, double amount, int tier) {
-        int level = (amount >= VAULT_MIN && amount < VAULT_MAX) ? 5 : Math.max(0, Math.min(4, tier - FIRST_TIER));
+    /** Full-screen show. level: 0 wheel, 1 moon, 2 slots, 3 meteor, 4 black hole, 5 vault (chosen from the price ranges). */
+    static void start(String player, double amount, int level) {
+        int lv = Math.max(0, Math.min(5, level));
         if (QUEUE.size() >= 8) return;
-        QUEUE.add(new Show(player, amount, level));
+        QUEUE.add(new Show(player, amount, lv));
     }
 
     /** Small top-right notification. */
@@ -668,7 +705,7 @@ final class HudOverlay {
         renderToasts(g);
     }
 
-    private static void renderShow(GuiGraphicsExtractor g, Show s) {
+    static void renderShow(GuiGraphicsExtractor g, Show s) {
         Minecraft mc = Minecraft.getInstance();
         long dur = DURATION[s.level];
         double t = System.currentTimeMillis() - s.start;
@@ -756,17 +793,17 @@ final class HudOverlay {
     private static final double A2 = 6800.0;        // screen 2 starts here
     private static final double FLIGHT = 4800.0;    // screen 2: time to reach the Moon
 
-    private static double smooth(double x) {
+    static double smooth(double x) {
         double c = clamp01(x);
         return c * c * (3 - 2 * c);
     }
 
-    private static double easeInOut(double x) {
+    static double easeInOut(double x) {
         double c = clamp01(x);
         return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
     }
 
-    private static int lerpRgb(int a, int b, double f) {
+    static int lerpRgb(int a, int b, double f) {
         double k = clamp01(f);
         int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
         int br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
@@ -2038,7 +2075,7 @@ final class HudOverlay {
     }
 
     /** Filled ellipse (scanlines). */
-    private static void ellipse(GuiGraphicsExtractor g, double cx, double cy, double rx, double ry, int rgb, double alpha) {
+    static void ellipse(GuiGraphicsExtractor g, double cx, double cy, double rx, double ry, int rgb, double alpha) {
         if (rx < 1 || ry < 1) return;
         int ri = (int) ry;
         int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
@@ -2052,7 +2089,7 @@ final class HudOverlay {
     }
 
     /** Filled circle (scanlines). */
-    private static void disc(GuiGraphicsExtractor g, double cx, double cy, double r, int rgb, double alpha) {
+    static void disc(GuiGraphicsExtractor g, double cx, double cy, double r, int rgb, double alpha) {
         discSq(g, cx, cy, r, 1.0, cx, rgb, alpha);
     }
 
@@ -2075,13 +2112,17 @@ final class HudOverlay {
     // ================================================================ top-right toasts
 
     private static void renderToasts(GuiGraphicsExtractor g) {
-        if (TOASTS.isEmpty()) return;
+        drawToasts(g, TOASTS);
+    }
+
+    static void drawToasts(GuiGraphicsExtractor g, List<Toast> toasts) {
+        if (toasts.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         int w = mc.getWindow().getGuiScaledWidth();
         long now = System.currentTimeMillis();
         int slot = 0;
-        for (Toast ts : TOASTS) {
+        for (Toast ts : toasts) {
             double t = now - ts.start;
             if (t < 0 || t >= TOAST_MS) continue;
             double in = easeOutBack(clamp01(t / 300.0));
@@ -2109,7 +2150,7 @@ final class HudOverlay {
     // ================================================================ shared pieces
 
     /** Draws the payer's Minecraft skin face. If they are not in the tab list, draws a colored square with their initial. */
-    private static void face(GuiGraphicsExtractor g, Font font, String name, int x, int y, int size, double fade, int bgRgb) {
+    static void face(GuiGraphicsExtractor g, Font font, String name, int x, int y, int size, double fade, int bgRgb) {
         if (size < 4) return;
         Minecraft mc = Minecraft.getInstance();
         var conn = mc.getConnection();
@@ -2206,7 +2247,7 @@ final class HudOverlay {
         }
     }
 
-    private static void centered(GuiGraphicsExtractor g, Font font, String text, double cx, double cy, float scale, int argb) {
+    static void centered(GuiGraphicsExtractor g, Font font, String text, double cx, double cy, float scale, int argb) {
         if (scale <= 0.01f) return;
         Matrix3x2fStack m = g.pose();
         m.pushMatrix();
@@ -2216,22 +2257,22 @@ final class HudOverlay {
         m.popMatrix();
     }
 
-    private static double clamp01(double x) {
+    static double clamp01(double x) {
         return Math.max(0.0, Math.min(1.0, x));
     }
 
-    private static double easeOutBack(double x) {
+    static double easeOutBack(double x) {
         double c1 = 1.70158;
         double c3 = c1 + 1;
         return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
     }
 
-    private static int argb(int rgb, double alpha) {
+    static int argb(int rgb, double alpha) {
         int a = (int) Math.max(0, Math.min(255, alpha * 255));
         return (a << 24) | (rgb & 0xFFFFFF);
     }
 
-    private static int hsv(float h, float s, float v) {
+    static int hsv(float h, float s, float v) {
         int i = (int) (h * 6);
         float f = h * 6 - i;
         float p = v * (1 - s);
