@@ -1,0 +1,9 @@
+{
+  "key.category.realphone.main": "Realistic Phone",
+  "key.realphone.toggle": "Take out / put away phone",
+  "key.realphone.touch": "Touch the phone (cursor)",
+  "key.realphone.zoom": "Zoom in on phone (hold)",
+  "key.realphone.testcall": "Simulate incoming FaceTime (test)",
+  "key.realphone.accept": "Accept call / open notification",
+  "key.realphone.decline": "Decline call / dismiss notification"
+}

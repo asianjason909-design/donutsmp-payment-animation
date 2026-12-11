@@ -1,18 +1,26 @@
 {
   "schemaVersion": 1,
-  "id": "payanim",
+  "id": "realphone",
   "version": "${version}",
-  "name": "DonutSMP Pay Animations",
-  "description": "Plays a unique animation or scene when someone pays you. Bigger payment means a bigger scene, up to 1T.",  "authors": [],
+  "name": "Realistic Phone",
+  "description": "A realistic first-person phone with lock screen, home screen, FaceTime and a camera whose photos stay on the phone.",
+  "authors": [
+    "you"
+  ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "client": ["com.donutpay.payanim.PayAnimClient"]
+    "client": [
+      "com.realphone.RealPhoneMod"
+    ]
   },
   "depends": {
-    "fabricloader": ">=0.19.0",
+    "fabricloader": ">=0.19.5",
     "minecraft": "~26.2",
     "java": ">=25",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "mcef-modern": "*"
   }
 }

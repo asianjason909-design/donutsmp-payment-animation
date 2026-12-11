@@ -1,0 +1,182 @@
+{
+  "tap": {
+    "sounds": [
+      "realphone:tap"
+    ]
+  },
+  "swipe": {
+    "sounds": [
+      "realphone:swipe"
+    ]
+  },
+  "unlock": {
+    "sounds": [
+      "realphone:unlock"
+    ]
+  },
+  "lock": {
+    "sounds": [
+      "realphone:lock"
+    ]
+  },
+  "pickup": {
+    "sounds": [
+      "realphone:pickup"
+    ]
+  },
+  "putaway": {
+    "sounds": [
+      "realphone:putaway"
+    ]
+  },
+  "shutter": {
+    "sounds": [
+      "realphone:shutter"
+    ]
+  },
+  "ring": {
+    "sounds": [
+      "realphone:ring"
+    ]
+  },
+  "ringback": {
+    "sounds": [
+      "realphone:ringback"
+    ]
+  },
+  "connect": {
+    "sounds": [
+      "realphone:connect"
+    ]
+  },
+  "hangup": {
+    "sounds": [
+      "realphone:hangup"
+    ]
+  },
+  "notify": {
+    "sounds": [
+      "realphone:notify"
+    ]
+  },
+  "error": {
+    "sounds": [
+      "realphone:error"
+    ]
+  },
+  "key": {
+    "sounds": [
+      "realphone:key"
+    ]
+  },
+  "chess_move": {
+    "sounds": [
+      "realphone:chess_move"
+    ]
+  },
+  "chess_capture": {
+    "sounds": [
+      "realphone:chess_capture"
+    ]
+  },
+  "chess_castle": {
+    "sounds": [
+      "realphone:chess_castle"
+    ]
+  },
+  "chess_check": {
+    "sounds": [
+      "realphone:chess_check"
+    ]
+  },
+  "chess_mate": {
+    "sounds": [
+      "realphone:chess_mate"
+    ]
+  },
+  "chess_select": {
+    "sounds": [
+      "realphone:chess_select"
+    ]
+  },
+  "chess_promote": {
+    "sounds": [
+      "realphone:chess_promote"
+    ]
+  },
+  "chess_new": {
+    "sounds": [
+      "realphone:chess_new"
+    ]
+  },
+  "key_delete": {
+    "sounds": [
+      "realphone:key_delete"
+    ]
+  },
+  "open": {
+    "sounds": [
+      "realphone:open"
+    ]
+  },
+  "close": {
+    "sounds": [
+      "realphone:close"
+    ]
+  },
+  "send": {
+    "sounds": [
+      "realphone:send"
+    ]
+  },
+  "receive": {
+    "sounds": [
+      "realphone:receive"
+    ]
+  },
+  "rr_coin": {
+    "sounds": [
+      "realphone:rr_coin"
+    ]
+  },
+  "rr_jump": {
+    "sounds": [
+      "realphone:rr_jump"
+    ]
+  },
+  "rr_land": {
+    "sounds": [
+      "realphone:rr_land"
+    ]
+  },
+  "rr_roll": {
+    "sounds": [
+      "realphone:rr_roll"
+    ]
+  },
+  "rr_lane": {
+    "sounds": [
+      "realphone:rr_lane"
+    ]
+  },
+  "rr_crash": {
+    "sounds": [
+      "realphone:rr_crash"
+    ]
+  },
+  "rr_start": {
+    "sounds": [
+      "realphone:rr_start"
+    ]
+  },
+  "rr_power": {
+    "sounds": [
+      "realphone:rr_power"
+    ]
+  },
+  "rr_over": {
+    "sounds": [
+      "realphone:rr_over"
+    ]
+  }
+}
