@@ -19,6 +19,7 @@ public class PayAnimClient implements ClientModInitializer {
 
     private static KeyMapping menuKey;
     private static volatile boolean pendingOpen;
+    private static volatile int pendingPlay = -1;
 
     @Override
     public void onInitializeClient() {
@@ -69,6 +70,11 @@ public class PayAnimClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (menuKey != null) {
                 while (menuKey.consumeClick()) pendingOpen = true;
+            }
+            if (pendingPlay >= 0) {
+                int gp = pendingPlay;
+                pendingPlay = -1;
+                if (mc.level != null && mc.gui.screen() == null) GamblePlayScreen.open(gp);
             }
             if (pendingOpen) {
                 pendingOpen = false;
@@ -256,6 +262,11 @@ public class PayAnimClient implements ClientModInitializer {
                     default -> say("Gamble: !payanim gamble set <game> <amount|off> | amounts | others on|off | on|off | exact <amount> | from <amount> | to <amount|none> | odds real|fixed | chance <0-100> | test <game> [win|lose]");
                 }
             }
+            case "play", "casino" -> {
+                int gi = p.length > 1 ? GambleGames.indexOf(p[1]) : 0;
+                if (p.length > 1 && gi < 0) say("Usage: !payanim play [slots|wheel|coin|dice|card|plinko|scratch|crash|boxes|roulette|horse]");
+                else pendingPlay = Math.max(0, gi);
+            }
             case "animations", "anims" -> {
                 String s2 = p.length > 1 ? p[1].toLowerCase(Locale.ROOT) : "";
                 if (!s2.equals("on") && !s2.equals("off")) say("Usage: !payanim animations on|off");
@@ -272,7 +283,7 @@ public class PayAnimClient implements ClientModInitializer {
                     say("#" + (i + 1) + " " + top.get(i).name + " - " + PayParser.format(top.get(i).total) + " (" + top.get(i).count + ")");
                 }
             }
-            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset | animations on/off | gamble ... | lb");
+            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset | animations on/off | gamble ... | play [game] | lb");
         }
     }
 }

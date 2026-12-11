@@ -130,6 +130,7 @@ public class PayAnimMenu extends Screen {
         int half = (rw - 4) / 2;
         hit(1, rx, ry + rh + 52, half, 16, () -> gTry(gSel, Boolean.TRUE));
         hit(1, rx + half + 4, ry + rh + 52, half, 16, () -> gTry(gSel, Boolean.FALSE));
+        hit(1, rx, ry + rh + 72, rw, 16, () -> GamblePlayScreen.open(gSel));
 
         // ---- leaderboard tab
         hit(2, w - 96, h - 40, 88, 14, this::lbReset);
@@ -842,6 +843,13 @@ public class PayAnimMenu extends Screen {
         g.fill(rx + half + 4, by, rx + rw, by + 16, HudOverlay.argb(HudOverlay.lerpRgb(0x0C0F1E, 0xFF5A5A, hl ? 0.5 : 0.22), 0.92 * pa));
         txtC(g, "TEST WIN", rx + half / 2, by + 4, hw ? 0xFFFFFF : 0x55FF88, pa);
         txtC(g, "TEST LOSE", rx + half + 4 + half / 2, by + 4, hl ? 0xFFFFFF : 0xFF5A5A, pa);
+        int py2 = by + 20;
+        boolean hpl = inside(mx, my, rx, py2, rw, 16);
+        g.fill(rx, py2, rx + rw, py2 + 16, HudOverlay.argb(HudOverlay.lerpRgb(0x0C0F1E, 0xFFD700, hpl ? 0.55 : 0.25 + 0.1 * Math.sin(now / 200.0)), 0.95 * pa));
+        for (int x = rx; x < rx + rw; x += 6) {
+            if (((x - rx) / 6 + (int) (now / 90)) % 2 == 0) g.fill(x, py2, x + 3, py2 + 1, HudOverlay.argb(0xFFD700, pa));
+        }
+        txtC(g, "PLAY IT YOURSELF", rx + rw / 2, py2 + 4, hpl ? 0xFFFFFF : 0xFFD700, pa);
     }
 
     // ================================================================ LEADERBOARD tab
@@ -975,6 +983,11 @@ public class PayAnimMenu extends Screen {
     }
 
     // ================================================================ small helpers
+    /** Don't pause singleplayer while the menu is open (a paused game also pauses the sounds). */
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static boolean inside(int mx, int my, int x, int y, int bw, int bh) {
         return mx >= x && mx < x + bw && my >= y && my < y + bh;
     }

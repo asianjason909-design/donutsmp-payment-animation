@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
@@ -73,8 +74,15 @@ final class GambleGames {
         final int game;
         final String player;
         final double amount;
-        final boolean win;
+        boolean win;
         final boolean test;
+        // interactive play (GamblePlayScreen)
+        boolean interactive;
+        boolean idle;
+        int choice = -1;
+        long pauseAt = -1;
+        long[] tAt;
+        double cash;
         final long seed;
         double mult = 1;
         int[] a = new int[0];
@@ -233,7 +241,13 @@ final class GambleGames {
 
     // ================================================================ building a run (outcome decided up front)
     private static Run build(int game, String player, double amount, boolean win, boolean test, long seed) {
+        return build(game, player, amount, win, test, seed, -1, false);
+    }
+
+    static Run build(int game, String player, double amount, boolean win, boolean test, long seed, int choice, boolean interactive) {
         Run r = new Run(game, player, amount, win, test, seed);
+        r.choice = choice;
+        r.interactive = interactive;
         Random q = new Random(seed);
         List<Cue> c = r.cues;
         cs(c, 0, "power_up", 1.1f, 0.5f);
@@ -251,8 +265,15 @@ final class GambleGames {
             case 9 -> buildRoulette(r, q, c);
             default -> buildHorse(r, q, c);
         }
-        long e = PLAY_MS;
-        if (win) {
+        if (!interactive) addResultCues(r, PLAY_MS);
+        c.sort(Comparator.comparingLong(Cue::at));
+        return r;
+    }
+
+    /** Win/lose sounds starting at time e (interactive games add them once the result is known). */
+    static void addResultCues(Run r, long e) {
+        List<Cue> c = r.cues;
+        if (r.win) {
             cs(c, e, "jackpot", 1f, 0.9f);
             cs(c, e, "tada", 1f, 0.8f);
             cs(c, e, "cymbal", 1f, 0.6f);
@@ -275,8 +296,22 @@ final class GambleGames {
             cs(c, e + 100, "static", 0.8f, 0.3f);
             vn(c, e + 600, "entity.item.break", 0.8f, 0.6f);
         }
-        c.sort(Comparator.comparingLong(Cue::at));
-        return r;
+        resort(r);
+    }
+
+    private static void resort(Run r) {
+        List<Cue> rest = new ArrayList<>(r.cues.subList(Math.min(r.next, r.cues.size()), r.cues.size()));
+        rest.sort(Comparator.comparingLong(Cue::at));
+        for (int i = 0; i < rest.size(); i++) r.cues.set(r.next + i, rest.get(i));
+    }
+
+    /** Plays every cue up to game time t (used by the play screen). */
+    static void advance(Run r, long t) {
+        while (r.next < r.cues.size() && r.cues.get(r.next).at() <= t) {
+            Cue c = r.cues.get(r.next++);
+            if (c.custom()) HudOverlay.uiSound(c.name(), c.pitch(), c.vol());
+            else HudOverlay.vanillaSound(c.name(), c.pitch(), c.vol());
+        }
     }
 
     private static void cs(List<Cue> c, long at, String name, float pitch, float vol) {
@@ -372,7 +407,8 @@ final class GambleGames {
 
     private static void buildCoin(Run r, Random q, List<Cue> c) {
         r.mult = 2;
-        r.a = new int[]{r.win ? 14 : 15};
+        boolean headsUp = r.choice == 1 ? !r.win : r.win;
+        r.a = new int[]{headsUp ? 14 : 15};
         vn(c, 300, "entity.experience_orb.pickup", 0.6f, 0.8f);
         cs(c, 300, "whoosh", 1.3f, 0.6f);
         for (int i = 0; i < 14; i++) vn(c, 400 + i * 200L, "block.note_block.hat", 1.8f, 0.25f);
@@ -502,7 +538,12 @@ final class GambleGames {
         r.a = s;
         r.b = order;
         r.mult = k >= 0 ? SYM_MULT[k] : 1;
-        for (int i = 0; i < 9; i++) {
+        if (r.interactive) {
+            r.tAt = new long[9];
+            Arrays.fill(r.tAt, Long.MAX_VALUE / 4);
+            r.pauseAt = 4000;
+        }
+        for (int i = 0; i < 9 && !r.interactive; i++) {
             long st = SCRATCH_T0 + i * SCRATCH_STEP;
             cs(c, st, "static", 1.8f, 0.25f);
             vn(c, st, "block.sand.hit", 1.4f, 0.7f);
@@ -516,9 +557,10 @@ final class GambleGames {
     static final long CRASH_T0 = 400;
 
     private static void buildCrash(Run r, Random q, List<Cue> c) {
-        double crash = r.win ? 2.15 + q.nextDouble() * q.nextDouble() * 6.5 : 1.02 + q.nextDouble() * 0.9;
+        double crash = r.interactive ? Math.min(9.5, Math.max(1.0, 0.99 / Math.max(1e-6, q.nextDouble())))
+            : (r.win ? 2.15 + q.nextDouble() * q.nextDouble() * 6.5 : 1.02 + q.nextDouble() * 0.9);
         r.v = crash;
-        r.mult = 2;
+        r.mult = r.interactive ? 1 : 2;
         long tc = crashTime(crash);
         cs(c, 300, "rocket_ignite", 1.2f, 0.6f);
         cs(c, 400, "engine_loop", 1f, 0.5f);
@@ -529,7 +571,7 @@ final class GambleGames {
             vn(c, (long) tt, "block.note_block.hat", (float) Math.min(2.0, 0.8 + 0.25 * m), 0.35f);
             tt += Math.max(70, 260 / m);
         }
-        if (r.win) {
+        if (r.win && !r.interactive) {
             long tco = crashTime(2.0);
             cs(c, tco, "cash", 1f, 0.9f);
             cs(c, tco, "coin", 1.2f, 0.8f);
@@ -566,7 +608,8 @@ final class GambleGames {
             }
         }
         int coinSlot = slots[swaps][coinBox];
-        int picked = r.win ? coinSlot : (coinSlot + 1 + q.nextInt(2)) % 3;
+        int picked = r.interactive ? -1 : (r.win ? coinSlot : (coinSlot + 1 + q.nextInt(2)) % 3);
+        if (r.interactive) r.pauseAt = 3000;
         // a: coinBox, picked slot, coin slot ; b: pairs then the slot table flattened
         r.a = new int[]{coinBox, picked, coinSlot, swaps};
         int[] b = new int[swaps * 2 + (swaps + 1) * 3];
@@ -586,25 +629,85 @@ final class GambleGames {
         }
         for (int i = 0; i < 4; i++) vn(c, 3000 + i * 110L, "block.note_block.hat", 1.4f, 0.4f);
         cs(c, 3000, "drum_roll", 1f, 0.6f);
+        if (!r.interactive) boxRevealCues(r, c);
+    }
+
+    private static void boxRevealCues(Run r, List<Cue> c) {
         vn(c, 3650, "block.chest.open", 1f, 0.9f);
         if (r.win) cs(c, 3750, "gold_clink", 1.2f, 0.9f);
         else vn(c, 4150, "block.chest.open", 0.8f, 0.7f);
+    }
+
+    /** Play screen: you picked a box (slot 0-2). */
+    static void pickBox(Run r, int slot) {
+        if (r.game != 8 || r.a[1] >= 0) return;
+        r.a[1] = slot;
+        r.win = slot == r.a[2];
+        r.mult = 3;
+        boxRevealCues(r, r.cues);
+        resort(r);
+        HudOverlay.vanillaSound("block.note_block.pling", 1.4f, 0.7f);
+    }
+
+    static void scratchTile(Run r, int i, long t) {
+        if (r.tAt == null || r.tAt[i] < Long.MAX_VALUE / 8) return;
+        r.tAt[i] = t;
+        HudOverlay.uiSound("static", 1.8f, 0.25f);
+        HudOverlay.vanillaSound("block.sand.hit", 1.4f, 0.7f);
+        int done = 0;
+        for (long v : r.tAt) if (v < Long.MAX_VALUE / 8) done++;
+        HudOverlay.vanillaSound("block.note_block.chime", 1f + 0.08f * done, 0.4f);
+    }
+
+    static boolean allScratched(Run r) {
+        if (r.tAt == null) return true;
+        for (long v : r.tAt) if (v >= Long.MAX_VALUE / 8) return false;
+        return true;
+    }
+
+    static long lastScratch(Run r) {
+        long m = 0;
+        if (r.tAt != null) for (long v : r.tAt) if (v < Long.MAX_VALUE / 8) m = Math.max(m, v);
+        return m;
+    }
+
+    static double crashMult(double t) {
+        return t < CRASH_T0 ? 1.0 : Math.exp(CRASH_K * (t - CRASH_T0) / 1000.0);
+    }
+
+    /** Play screen: CASH OUT pressed at game time t. */
+    static boolean cashOut(Run r, long t) {
+        if (r.game != 7 || r.cash > 0 || t < CRASH_T0 || t >= crashTime(r.v)) return false;
+        r.cash = crashMult(t);
+        r.win = true;
+        r.mult = r.cash;
+        HudOverlay.uiSound("cash", 1f, 0.9f);
+        HudOverlay.uiSound("coin", 1.2f, 0.8f);
+        HudOverlay.vanillaSound("entity.experience_orb.pickup", 1f, 0.8f);
+        return true;
     }
 
     private static final long ROUL_STOP = 4000;
 
     private static void buildRoulette(Run r, Random q, List<Cue> c) {
         int idx;
+        int ch = r.choice; // -1 = auto (red), 0 red, 1 black, 2 green
         if (r.win) {
-            if (q.nextInt(100) < 12) {
+            if (ch == 2 || (ch < 0 && q.nextInt(100) < 12)) {
                 idx = 0;
                 r.mult = 14;
+            } else if (ch == 1) {
+                idx = 2 + 2 * q.nextInt(9);
+                r.mult = 2;
             } else {
                 idx = 1 + 2 * q.nextInt(9);
                 r.mult = 2;
             }
         } else {
-            idx = 2 + 2 * q.nextInt(9);
+            int bet = ch < 0 ? 0 : ch;
+            do {
+                idx = q.nextInt(19);
+            } while (pocketColor(idx) == bet || (ch < 0 && idx == 0));
         }
         r.a = new int[]{idx};
         cs(c, 200, "whoosh", 1.1f, 0.6f);
@@ -623,6 +726,11 @@ final class GambleGames {
         vn(c, ROUL_STOP, "block.note_block.bell", r.win ? 1.5f : 0.6f, 0.9f);
     }
 
+    /** 0 red, 1 black, 2 green */
+    static int pocketColor(int idx) {
+        return idx == 0 ? 2 : (idx % 2 == 1 ? 0 : 1);
+    }
+
     static double roulWheel(double t) {
         return 1.1 * t / 1000.0;
     }
@@ -636,12 +744,14 @@ final class GambleGames {
     }
 
     private static void buildHorse(Run r, Random q, List<Cue> c) {
+        int mine = Math.max(0, r.choice);
         int place = r.win ? 0 : 1 + q.nextInt(3);
-        List<Integer> others = new ArrayList<>(List.of(1, 2, 3));
+        List<Integer> others = new ArrayList<>();
+        for (int hn = 0; hn < 4; hn++) if (hn != mine) others.add(hn);
         java.util.Collections.shuffle(others, q);
         int[] order = new int[4]; // order[place] = horse
         int oi = 0;
-        for (int p = 0; p < 4; p++) order[p] = p == place ? 0 : others.get(oi++);
+        for (int p = 0; p < 4; p++) order[p] = p == place ? mine : others.get(oi++);
         int[] finish = new int[4];
         int[] fTimes = {3700, 3920, 4140, 4360};
         for (int p = 0; p < 4; p++) finish[order[p]] = fTimes[p];
@@ -671,9 +781,9 @@ final class GambleGames {
 
     static void render(GuiGraphicsExtractor g, Run r, int w, int h, long now) {
         Font font = Minecraft.getInstance().font;
-        double t = now - r.start;
-        if (t < 0 || t >= TOTAL) return;
-        double fade = HudOverlay.clamp01(Math.min(t / 300.0, (TOTAL - t) / 400.0));
+        double t = r.idle ? 0 : now - r.start;
+        if (!r.idle && (t < 0 || t >= TOTAL)) return;
+        double fade = r.idle ? 1.0 : HudOverlay.clamp01(Math.min(t / 300.0, (TOTAL - t) / 400.0));
         int col = COLORS[r.game];
         g.fill(0, 0, w, h, HudOverlay.argb(0x05030C, 0.45 * fade));
 
@@ -681,7 +791,7 @@ final class GambleGames {
         int ph = (int) Math.min(h * 0.74, pw * 0.8);
         int cx = w / 2;
         int cy = (int) (h * 0.47);
-        double pop = HudOverlay.easeOutBack(HudOverlay.clamp01(t / 450.0));
+        double pop = r.idle ? 1.0 : HudOverlay.easeOutBack(HudOverlay.clamp01(t / 450.0));
         Matrix3x2fStack m = g.pose();
         m.pushMatrix();
         m.translate(cx, cy);
@@ -695,7 +805,7 @@ final class GambleGames {
         g.fill(x1 + 1, y1 + 1, x2 - 1, y1 + hh, HudOverlay.argb(HudOverlay.lerpRgb(0x0A0C1C, col, 0.25), fade));
         HudOverlay.centered(g, font, "GAMBLE: " + NAMES[r.game], x1 + pw * 0.33, y1 + hh / 2.0 + 0.5, 1.0f, HudOverlay.argb(0xFFFFFF, fade));
         int fs = hh - 4;
-        String bet = r.player + "  bets " + PayParser.format(r.amount);
+        String bet = r.interactive ? "YOUR BET " + PayParser.format(r.amount) : r.player + "  bets " + PayParser.format(r.amount);
         int bx = x2 - 6 - font.width(bet);
         g.text(font, bet, bx, y1 + 4, HudOverlay.argb(0xFFE08A, fade), true);
         HudOverlay.face(g, font, r.player, bx - fs - 4, y1 + 2, fs, fade, 0x0A0C1C);
@@ -714,11 +824,12 @@ final class GambleGames {
             case 9 -> drawRoulette(g, font, r, ax, ay, aw, ah, t, fade);
             default -> drawHorse(g, font, r, ax, ay, aw, ah, t, fade);
         }
-        String foot = (realOdds ? "REAL ODDS " : "WIN CHANCE ") + chancePct(r.game) + "%" + (r.test ? "   (test)" : "");
+        String foot = r.interactive ? "PLAY MONEY  |  " + (realOdds ? "real odds" : "win chance " + winChance + "%")
+            : (realOdds ? "REAL ODDS " : "WIN CHANCE ") + chancePct(r.game) + "%" + (r.test ? "   (test)" : "");
         g.text(font, foot, x1 + 6, y2 - 11, HudOverlay.argb(0x7F8CC0, fade), false);
         m.popMatrix();
 
-        if (t >= PLAY_MS) drawResult(g, font, r, w, h, t - PLAY_MS, fade, x1, y1, x2, y2);
+        if (!r.idle && t >= PLAY_MS) drawResult(g, font, r, w, h, t - PLAY_MS, fade, x1, y1, x2, y2);
     }
 
     private static void frame(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int col, long now, double a) {
@@ -761,20 +872,21 @@ final class GambleGames {
                 g.fill((int) x, (int) y, (int) x + 3, (int) y + 4, HudOverlay.argb(c, fade));
             }
             g.fill(x1, (int) (cy - 26), x2, (int) (cy + 26), HudOverlay.argb(0x000000, 0.55 * fade));
-            String head = r.player + " WINS!";
+            String head = r.interactive ? "YOU WIN!" : r.player + " WINS!";
             float sc = (float) (Math.min(3.6, (x2 - x1 - 20) / (double) Math.max(1, font.width(head))) * pop * (1 + 0.04 * Math.sin(rt / 90.0)));
             int rc = HudOverlay.hsv((float) ((rt / 700.0) % 1.0), 0.55f, 1f);
             HudOverlay.centered(g, font, head, cx, cy - 8, sc, HudOverlay.argb(rc, fade));
-            String sub = "x" + fmtMult(r.mult) + (boost ? "   ->   " + PayParser.format(Math.min(r.amount * r.mult, 1e12)) + " SHOW!" : "");
+            String sub = r.interactive ? "x" + fmtMult(r.mult) + "   +" + PayParser.format(r.amount * r.mult - r.amount)
+                : "x" + fmtMult(r.mult) + (boost ? "   ->   " + PayParser.format(Math.min(r.amount * r.mult, 1e12)) + " SHOW!" : "");
             HudOverlay.centered(g, font, sub, cx, cy + 14, (float) (1.6 * pop), HudOverlay.argb(0xFFD700, fade));
         } else {
             double shake = rt < 400 ? Math.sin(rt / 25.0) * 4 * (1 - rt / 400.0) : 0;
             g.fill(x1, y1, x2, y2, HudOverlay.argb(0x200008, 0.45 * fade));
             g.fill(x1, (int) (cy - 24), x2, (int) (cy + 24), HudOverlay.argb(0x000000, 0.6 * fade));
-            String head = r.player + " LOST!";
+            String head = r.interactive ? "YOU LOSE!" : r.player + " LOST!";
             float sc = (float) (Math.min(3.4, (x2 - x1 - 20) / (double) Math.max(1, font.width(head))) * pop);
             HudOverlay.centered(g, font, head, cx + shake, cy - 7, sc, HudOverlay.argb(0xFF4040, fade));
-            HudOverlay.centered(g, font, "the house wins. better luck next time", cx, cy + 14, 1.1f, HudOverlay.argb(0xC8A0A0, fade));
+            HudOverlay.centered(g, font, r.interactive ? "-" + PayParser.format(r.amount) + "   the house wins" : "the house wins. better luck next time", cx, cy + 14, 1.1f, HudOverlay.argb(0xC8A0A0, fade));
         }
     }
 
@@ -946,9 +1058,9 @@ final class GambleGames {
             }
             m.popMatrix();
         }
-        HudOverlay.centered(g, f, "HEADS = WIN    TAILS = LOSE", cx, y + 6, 1.0f, HudOverlay.argb(0xC8D0E8, a));
+        HudOverlay.centered(g, f, r.choice < 0 ? "HEADS = WIN    TAILS = LOSE" : "YOUR CALL: " + (r.choice == 0 ? "HEADS" : "TAILS"), cx, y + 6, 1.0f, HudOverlay.argb(0xC8D0E8, a));
         if (t >= 3300) {
-            HudOverlay.centered(g, f, heads ? "HEADS!" : "TAILS!", cx, y + 20, 2.0f, HudOverlay.argb(heads ? 0x55FF88 : 0xFF4040, a));
+            HudOverlay.centered(g, f, heads ? "HEADS!" : "TAILS!", cx, y + 20, 2.0f, HudOverlay.argb(r.win ? 0x55FF88 : 0xFF4040, a));
         }
     }
 
@@ -1125,7 +1237,7 @@ final class GambleGames {
         double gx = x + (w - gw) / 2, gy = y + (h - gw) / 2 + 4;
         g.fill((int) (gx - 8), (int) (gy - 16), (int) (gx + gw + 8), (int) (gy + gw + 8), HudOverlay.argb(0xB8860B, a));
         g.fill((int) (gx - 6), (int) (gy - 14), (int) (gx + gw + 6), (int) (gy + gw + 6), HudOverlay.argb(0x1E5A3A, a));
-        HudOverlay.centered(g, f, "MATCH 3 TO WIN", gx + gw / 2, gy - 8, 1.0f, HudOverlay.argb(0xFFD700, a));
+        HudOverlay.centered(g, f, r.tAt != null && !allScratched(r) ? "CLICK THE TILES TO SCRATCH" : "MATCH 3 TO WIN", gx + gw / 2, gy - 8, 1.0f, HudOverlay.argb(0xFFD700, a));
         int winSym = -1;
         if (r.win) {
             int[] cnt = new int[5];
@@ -1138,7 +1250,7 @@ final class GambleGames {
             boolean glow = t >= PLAY_MS - 900 && r.a[i] == winSym && ((int) (t / 130)) % 2 == 0;
             if (glow) g.fill((int) tx, (int) ty, (int) (tx + ts), (int) (ty + ts), HudOverlay.argb(0xFFE060, 0.6 * a));
             sym(g, f, r, r.a[i], tx + ts / 2, ty + ts / 2, ts * 0.8, a);
-            double st = SCRATCH_T0 + r.b[i] * SCRATCH_STEP;
+            double st = r.tAt != null ? r.tAt[i] : SCRATCH_T0 + r.b[i] * SCRATCH_STEP;
             double rem = 1 - HudOverlay.clamp01((t - st) / SCRATCH_DUR);
             if (rem > 0) {
                 double left = tx + ts * (1 - rem);
@@ -1175,9 +1287,12 @@ final class GambleGames {
             double mv = Math.pow(10, i / 4.0);
             g.text(f, "x" + String.format(Locale.ROOT, "%.1f", mv), (int) (gx - 21), (int) yy - 4, HudOverlay.argb(0x7F8CC0, a), false);
         }
-        double y2 = gy + gh - gh * Math.log10(2.0);
-        for (int xx = (int) gx; xx < gx + gw; xx += 6) g.fill(xx, (int) y2, xx + 3, (int) y2 + 1, HudOverlay.argb(0x55FF88, 0.8 * a));
-        g.text(f, "x2 CASH-OUT", (int) (gx + gw - 66), (int) (y2 - 10), HudOverlay.argb(0x55FF88, a), false);
+        double lineM = r.interactive ? (r.cash > 0 ? r.cash : 0) : 2.0;
+        if (lineM > 0) {
+            double y2 = gy + gh - gh * Math.min(1, Math.log10(lineM));
+            for (int xx = (int) gx; xx < gx + gw; xx += 6) g.fill(xx, (int) y2, xx + 3, (int) y2 + 1, HudOverlay.argb(0x55FF88, 0.8 * a));
+            g.text(f, r.interactive ? "YOU CASHED" : "x2 CASH-OUT", (int) (gx + gw - 66), (int) (y2 - 10), HudOverlay.argb(0x55FF88, a), false);
+        }
         long tc = crashTime(r.v);
         boolean crashed = t >= tc;
         double tEnd = Math.min(t, tc);
@@ -1216,10 +1331,11 @@ final class GambleGames {
                 g.fill((int) ex, (int) ey, (int) ex + 3, (int) ey + 3, HudOverlay.argb(i % 2 == 0 ? 0xFF8A1A : 0xFFE060, a * Math.max(0, 1 - et)));
             }
         }
-        boolean cashed = r.win && t >= crashTime(2.0);
+        boolean cashed = r.interactive ? r.cash > 0 : (r.win && t >= crashTime(2.0));
         int numCol = crashed && !cashed ? 0xFF3030 : (cashed ? 0x55FF88 : 0xFFFFFF);
         HudOverlay.centered(g, f, "x" + String.format(Locale.ROOT, "%.2f", mNow), gx + gw * 0.35, gy + gh * 0.3, 3.0f, HudOverlay.argb(numCol, a));
-        if (cashed) HudOverlay.centered(g, f, "CASHED OUT @ x2.00", gx + gw * 0.35, gy + gh * 0.3 + 18, 1.1f, HudOverlay.argb(0x55FF88, a));
+        if (cashed) HudOverlay.centered(g, f, "CASHED OUT @ x" + String.format(Locale.ROOT, "%.2f", r.interactive ? r.cash : 2.0), gx + gw * 0.35, gy + gh * 0.3 + 18, 1.1f, HudOverlay.argb(0x55FF88, a));
+        else if (r.interactive && !crashed && t >= CRASH_T0) HudOverlay.centered(g, f, "CASH OUT BEFORE IT CRASHES!", gx + gw * 0.35, gy + gh * 0.3 + 18, 1.0f, HudOverlay.argb(0xFFD700, a * (0.6 + 0.4 * Math.sin(t / 90.0))));
         if (crashed) HudOverlay.centered(g, f, "CRASHED!", gx + gw * 0.35, gy + gh * 0.3 + (cashed ? 30 : 18), 1.3f, HudOverlay.argb(0xFF3030, a));
     }
 
@@ -1270,17 +1386,18 @@ final class GambleGames {
         }
         if (t >= 3000 && t < 3600) {
             double pp = (t - 3000) / 500.0;
-            double hx = pp < 0.8 ? x + w * (0.2 + 0.6 * (0.5 + 0.5 * Math.sin(pp * 9))) : slotX[picked];
+            double hx = pp < 0.8 || picked < 0 ? x + w * (0.2 + 0.6 * (0.5 + 0.5 * Math.sin(pp * 9))) : slotX[picked];
             int fs = (int) (bw * 0.35);
             HudOverlay.face(g, f, r.player, (int) (hx - fs / 2.0), (int) (ground - bh * 2.0), fs, a, 0x0A0C1C);
             for (int row = 0; row < 6; row++) {
                 g.fill((int) (hx - 6 + row), (int) (ground - bh * 2.0 + fs + 2 + row), (int) (hx + 6 - row), (int) (ground - bh * 2.0 + fs + 3 + row), HudOverlay.argb(0xFFFFFF, a));
             }
-        } else if (t >= 3600) {
+        } else if (t >= 3600 && picked >= 0) {
             int fs = (int) (bw * 0.35);
             HudOverlay.face(g, f, r.player, (int) (slotX[picked] - fs / 2.0), (int) (y + 2), fs, a, 0x0A0C1C);
         }
-        HudOverlay.centered(g, f, t < 3000 ? "FOLLOW THE GOLD COIN" : "WHICH BOX?", x + w / 2, y + 6, 1.0f, HudOverlay.argb(0xFFD700, a));
+        String bt = t < 3000 ? "FOLLOW THE GOLD COIN" : (picked < 0 ? "PICK A BOX!" : "WHICH BOX?");
+        HudOverlay.centered(g, f, bt, x + w / 2, y + 6, picked < 0 && t >= 3000 ? 1.4f : 1.0f, HudOverlay.argb(0xFFD700, a));
     }
 
     // ------------------------------------------------ 9: ROULETTE
@@ -1318,8 +1435,11 @@ final class GambleGames {
         double hop = t < ROUL_STOP && p > 0.75 ? Math.abs(Math.sin(t / 45.0)) * R * 0.04 * (1 - p) * 4 : 0;
         HudOverlay.disc(g, cx + Math.cos(ba) * (br + hop), cy + Math.sin(ba) * (br + hop), Math.max(2, R * 0.05), 0xFFFFFF, a);
         double lx = x + w * 0.86;
-        g.fill((int) (lx - 26), (int) (y + h * 0.2), (int) (lx + 26), (int) (y + h * 0.2 + 18), HudOverlay.argb(0xD01828, a));
-        HudOverlay.centered(g, f, "BET: RED", lx, y + h * 0.2 + 9, 1.0f, HudOverlay.argb(0xFFFFFF, a));
+        int betC = Math.max(0, r.choice);
+        int[] betCol = {0xD01828, 0x202028, 0x1E9E3E};
+        String[] betName = {"BET: RED", "BET: BLACK", "BET: GREEN"};
+        g.fill((int) (lx - 28), (int) (y + h * 0.2), (int) (lx + 28), (int) (y + h * 0.2 + 18), HudOverlay.argb(betCol[betC], a));
+        HudOverlay.centered(g, f, betName[betC], lx, y + h * 0.2 + 9, 1.0f, HudOverlay.argb(0xFFFFFF, a));
         g.text(f, "RED x2", (int) (lx - 24), (int) (y + h * 0.2 + 24), HudOverlay.argb(0xFF8080, a), false);
         g.text(f, "0  x14", (int) (lx - 24), (int) (y + h * 0.2 + 34), HudOverlay.argb(0x55FF88, a), false);
         if (t >= ROUL_STOP) {
@@ -1327,6 +1447,7 @@ final class GambleGames {
             String res = idx == 0 ? "GREEN 0!" : (idx % 2 == 1 ? "RED " + idx : "BLACK " + idx);
             int c = idx == 0 ? 0x55FF88 : (idx % 2 == 1 ? 0xFF4040 : 0xC8C8D0);
             HudOverlay.centered(g, f, res, lx, y + h * 0.65, 1.5f, HudOverlay.argb(c, a));
+            HudOverlay.centered(g, f, r.win ? "YOUR BET WINS" : "YOUR BET LOSES", lx, y + h * 0.65 + 14, 0.9f, HudOverlay.argb(r.win ? 0x55FF88 : 0xFF4040, a));
         }
     }
 
@@ -1371,7 +1492,7 @@ final class GambleGames {
             g.fill((int) (hx + u * 2.4), (int) (hy - u * 2.6), (int) (hx + u * 3.6), (int) (hy - u * 0.3), HudOverlay.argb(bodyCol[i], a));
             g.fill((int) (hx + u * 3.2), (int) (hy - u * 2.8), (int) (hx + u * 4.8), (int) (hy - u * 1.6), HudOverlay.argb(bodyCol[i], a));
             g.fill((int) (hx - u * 4), (int) (hy - u * 0.8), (int) (hx - u * 3), (int) (hy + u * 0.6), HudOverlay.argb(0x201008, a));
-            if (i == 0) {
+            if (i == Math.max(0, r.choice)) {
                 int fs = (int) Math.max(6, u * 3);
                 HudOverlay.face(g, f, r.player, (int) (hx - fs / 2.0), (int) (hy - u - fs), fs, a, 0x2E6A2A);
             } else {
@@ -1385,10 +1506,64 @@ final class GambleGames {
         }
         if (t >= 3700) {
             int winner = r.b[0];
-            HudOverlay.centered(g, f, "#" + (winner + 1) + " WINS" + (winner == 0 ? " - " + r.player : ""), x + w / 2, y + 1, 1.2f,
-                HudOverlay.argb(winner == 0 ? 0x55FF88 : 0xFF4040, a));
+            int mineH = Math.max(0, r.choice);
+            HudOverlay.centered(g, f, "#" + (winner + 1) + " WINS" + (winner == mineH ? " - " + r.player : ""), x + w / 2, y + 1, 1.2f,
+                HudOverlay.argb(winner == mineH ? 0x55FF88 : 0xFF4040, a));
         }
     }
+
+    // ================================================================ interactive helpers
+    /** {ax, ay, aw, ah}: the game area inside the panel on a w x h screen (same maths as render). */
+    static double[] area(int w, int h) {
+        int pw = (int) Math.min(w * 0.66, h * 1.15);
+        int ph = (int) Math.min(h * 0.74, pw * 0.8);
+        int cx = w / 2, cy = (int) (h * 0.47);
+        int x1 = cx - pw / 2, y1 = cy - ph / 2;
+        int hh = 16;
+        return new double[]{x1 + 8, y1 + hh + 6, pw - 16, ph - hh - 22};
+    }
+
+    static int panelBottom(int w, int h) {
+        int pw = (int) Math.min(w * 0.66, h * 1.15);
+        int ph = (int) Math.min(h * 0.74, pw * 0.8);
+        return (int) (h * 0.47) + ph / 2;
+    }
+
+    /** {x, y, w, h} of box slot s while resting. */
+    static double[] boxRect(double[] ar, int s) {
+        double bw = Math.min(ar[2] * 0.2, ar[3] * 0.38), bh = bw * 0.85;
+        double ground = ar[1] + ar[3] * 0.78;
+        double sx = ar[0] + ar[2] * (0.2 + 0.3 * s);
+        return new double[]{sx - bw / 2, ground - bh, bw, bh};
+    }
+
+    /** {x, y, size} of scratch tile i. */
+    static double[] tileRect(double[] ar, int i) {
+        double ts = Math.min(ar[2] * 0.18, ar[3] * 0.27);
+        double gap = Math.max(3, ts * 0.08);
+        double gw = 3 * ts + 2 * gap;
+        double gx = ar[0] + (ar[2] - gw) / 2, gy = ar[1] + (ar[3] - gw) / 2 + 4;
+        return new double[]{gx + (i % 3) * (ts + gap), gy + (i / 3) * (ts + gap), ts};
+    }
+
+    /** Win chance for a game where you made a pick (real odds), or your fixed win chance. */
+    static boolean rollPick(int game, int choice) {
+        if (!realOdds) return RNG.nextInt(100) < winChance;
+        double p = switch (game) {
+            case 2 -> 0.5;
+            case 9 -> choice == 2 ? 1 / 19.0 : 9 / 19.0;
+            case 10 -> 0.25;
+            default -> REAL[game];
+        };
+        return RNG.nextDouble() < p;
+    }
+
+    static long newSeed() {
+        return RNG.nextLong();
+    }
+
+    static double playBalance = 1e9;
+    static final double[] BETS = {1e6, 5e6, 1e7, 2.5e7, 5e7, 1e8, 2.5e8, 5e8, 1e9, 2.5e9, 5e9, 1e10, 1e11};
 
     // ================================================================ settings file
     private static Path file() {
@@ -1416,6 +1591,7 @@ final class GambleGames {
             boost = Boolean.parseBoolean(p.getProperty("boost", "true"));
             for (int i = 0; i < COUNT; i++) on[i] = Boolean.parseBoolean(p.getProperty(KEYS[i] + ".on", "true"));
             others = Boolean.parseBoolean(p.getProperty("others", "true"));
+            playBalance = Double.parseDouble(p.getProperty("playBalance", "1000000000"));
             for (int i = 0; i < COUNT; i++) {
                 try {
                     setAmount(i, Double.parseDouble(p.getProperty(KEYS[i] + ".min", "0")), Double.parseDouble(p.getProperty(KEYS[i] + ".max", "0")));
@@ -1441,6 +1617,7 @@ final class GambleGames {
             p.setProperty("boost", String.valueOf(boost));
             for (int i = 0; i < COUNT; i++) p.setProperty(KEYS[i] + ".on", String.valueOf(on[i]));
             p.setProperty("others", String.valueOf(others));
+            p.setProperty("playBalance", String.valueOf(playBalance));
             for (int i = 0; i < COUNT; i++) {
                 p.setProperty(KEYS[i] + ".min", String.valueOf(gMin[i]));
                 p.setProperty(KEYS[i] + ".max", String.valueOf(gMax[i]));
