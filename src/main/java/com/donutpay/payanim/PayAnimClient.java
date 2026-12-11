@@ -164,6 +164,48 @@ public class PayAnimClient implements ClientModInitializer {
                             say("Usage: !payanim gamble chance <0-100>");
                         }
                     }
+                    case "set" -> {
+                        int gi = p.length > 3 ? GambleGames.indexOf(p[2]) : -1;
+                        String v1 = p.length > 3 ? p[3].toLowerCase(Locale.ROOT) : "";
+                        if (gi < 0) {
+                            say("Usage: !payanim gamble set <game> <amount|off> [max|none]   e.g. !payanim gamble set slots 5M");
+                        } else if (v1.equals("off") || v1.equals("any")) {
+                            GambleGames.setAmount(gi, 0, 0);
+                            GambleGames.save();
+                            say(GambleGames.NAMES[gi] + " no longer has its own amount.");
+                        } else {
+                            Double lo = PayParser.parseBare(v1);
+                            String v2 = p.length > 4 ? p[4].toLowerCase(Locale.ROOT) : "";
+                            Double hi = v2.isEmpty() ? lo : (v2.equals("none") || v2.equals("max") ? Double.valueOf(AnimConfig.INF) : PayParser.parseBare(v2));
+                            if (lo == null || hi == null) {
+                                say("Usage: !payanim gamble set <game> <amount|off> [max|none]");
+                            } else {
+                                GambleGames.setAmount(gi, lo, hi);
+                                GambleGames.save();
+                                say("Paying " + GambleGames.amountText(gi) + " now plays " + GambleGames.NAMES[gi]);
+                            }
+                        }
+                    }
+                    case "amounts" -> {
+                        boolean any = false;
+                        for (int i = 0; i < GambleGames.COUNT; i++) {
+                            if (GambleGames.gMin[i] > 0) {
+                                say(GambleGames.amountText(i) + " -> " + GambleGames.NAMES[i] + (GambleGames.on[i] ? "" : " (off)"));
+                                any = true;
+                            }
+                        }
+                        if (!any) say("No game has its own amount yet. Example: !payanim gamble set slots 5M");
+                        say("Other amounts: " + (GambleGames.others ? "random game, " + GambleGames.triggerText() : "no gamble"));
+                    }
+                    case "others" -> {
+                        String o = p.length > 2 ? p[2].toLowerCase(Locale.ROOT) : "";
+                        if (!o.equals("on") && !o.equals("off")) say("Usage: !payanim gamble others on|off");
+                        else {
+                            GambleGames.others = o.equals("on");
+                            GambleGames.save();
+                            say(GambleGames.others ? "Other amounts still play a random gamble." : "Only payments that match a game's amount gamble now.");
+                        }
+                    }
                     case "exact" -> {
                         Double v = p.length > 2 ? PayParser.parseBare(p[2]) : null;
                         if (v == null) say("Usage: !payanim gamble exact <amount>   e.g. 5M");
@@ -211,7 +253,7 @@ public class PayAnimClient implements ClientModInitializer {
                         if (gi < 0) say("Usage: !payanim gamble test <slots|wheel|coin|dice|card|plinko|scratch|crash|boxes|roulette|horse> [win|lose]");
                         else GambleGames.startForced(gi, nm, Math.max(GambleGames.minAmount, 1e7), win);
                     }
-                    default -> say("Gamble: !payanim gamble on|off | exact <amount> | from <amount> | to <amount|none> | odds real|fixed | chance <0-100> | test <game> [win|lose]");
+                    default -> say("Gamble: !payanim gamble set <game> <amount|off> | amounts | others on|off | on|off | exact <amount> | from <amount> | to <amount|none> | odds real|fixed | chance <0-100> | test <game> [win|lose]");
                 }
             }
             case "animations", "anims" -> {

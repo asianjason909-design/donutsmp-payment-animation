@@ -58,6 +58,14 @@ final class GambleGames {
     static boolean realOdds = true; // true: each game's own natural odds decide; false: the fixed win chance
     static boolean boost = true;   // a win plays the animation for amount x multiplier
     static final boolean[] on = {true, true, true, true, true, true, true, true, true, true, true};
+    /** Per-game trigger amount: 0 = no amount set. A payment between gMin and gMax (equal = exact amount) plays that game. */
+    static final double[] gMin = new double[COUNT];
+    static final double[] gMax = new double[COUNT];
+    /** true: payments with no game amount set still gamble (random/mode game, inside FROM-TO). false: only set amounts gamble. */
+    static boolean others = true;
+    /** Values the per-game amount < > buttons step through (index -1 = OFF). */
+    static final double[] AMT_STEPS = {1e5, 2.5e5, 5e5, 1e6, 2e6, 2.5e6, 3e6, 5e6, 7.5e6, 1e7, 1.5e7, 2e7, 2.5e7, 5e7, 7.5e7,
+        1e8, 2.5e8, 5e8, 7.5e8, 1e9, 2.5e9, 5e9, 1e10, 2.5e10, 5e10, 1e11, 2.5e11, 5e11, 1e12};
 
     private record Cue(long at, boolean custom, String name, float pitch, float vol) {}
 
@@ -99,7 +107,9 @@ final class GambleGames {
     }
 
     static boolean wants(double amount) {
-        return enabled && amount >= minAmount && amount <= maxAmount && anyOn();
+        if (!enabled || !anyOn()) return false;
+        if (matchGame(amount) >= 0) return true;
+        return others && amount >= minAmount && amount <= maxAmount;
     }
 
     static boolean busy() {
@@ -128,9 +138,51 @@ final class GambleGames {
         return PayParser.format(minAmount) + " TO " + PayParser.format(maxAmount);
     }
 
+    /** The game whose own amount matches this payment (the most specific one wins), or -1. */
+    static int matchGame(double amount) {
+        int best = -1;
+        for (int i = 0; i < COUNT; i++) {
+            if (!on[i] || !(gMin[i] > 0)) continue;
+            double lo = gMin[i] * (1 - 1e-6), hi = Math.max(gMin[i], gMax[i]) * (1 + 1e-6);
+            if (amount < lo || amount > hi) continue;
+            if (best < 0 || gMin[i] > gMin[best] || (gMin[i] == gMin[best] && gMax[i] < gMax[best])) best = i;
+        }
+        return best;
+    }
+
+    static String amountText(int i) {
+        if (!(gMin[i] > 0)) return "ANY";
+        if (gMax[i] <= gMin[i] * 1.0001) return PayParser.format(gMin[i]);
+        if (gMax[i] >= AnimConfig.INF / 10) return PayParser.format(gMin[i]) + "+";
+        return PayParser.format(gMin[i]) + "-" + PayParser.format(gMax[i]);
+    }
+
+    /** < > in the menu: steps the exact amount for one game (below the first step = OFF). */
+    static void stepAmount(int i, int dir) {
+        int idx = -1;
+        if (gMin[i] > 0) {
+            double bd = Double.MAX_VALUE;
+            for (int k = 0; k < AMT_STEPS.length; k++) {
+                double d = Math.abs(Math.log10(AMT_STEPS[k]) - Math.log10(gMin[i]));
+                if (d < bd) {
+                    bd = d;
+                    idx = k;
+                }
+            }
+        }
+        idx = Math.max(-1, Math.min(AMT_STEPS.length - 1, idx + dir));
+        setAmount(i, idx < 0 ? 0 : AMT_STEPS[idx], idx < 0 ? 0 : AMT_STEPS[idx]);
+    }
+
+    static void setAmount(int i, double lo, double hi) {
+        gMin[i] = Math.max(0, lo);
+        gMax[i] = Math.max(gMin[i], hi);
+    }
+
     static void start(String player, double amount, boolean test) {
         if (QUEUE.size() >= 6) return;
-        int game = chooseGame();
+        int match = matchGame(amount);
+        int game = match >= 0 ? match : chooseGame();
         QUEUE.add(build(game, player, amount, roll(game), test, RNG.nextLong()));
     }
 
@@ -1363,6 +1415,14 @@ final class GambleGames {
             realOdds = Boolean.parseBoolean(p.getProperty("realOdds", "true"));
             boost = Boolean.parseBoolean(p.getProperty("boost", "true"));
             for (int i = 0; i < COUNT; i++) on[i] = Boolean.parseBoolean(p.getProperty(KEYS[i] + ".on", "true"));
+            others = Boolean.parseBoolean(p.getProperty("others", "true"));
+            for (int i = 0; i < COUNT; i++) {
+                try {
+                    setAmount(i, Double.parseDouble(p.getProperty(KEYS[i] + ".min", "0")), Double.parseDouble(p.getProperty(KEYS[i] + ".max", "0")));
+                } catch (NumberFormatException e) {
+                    setAmount(i, 0, 0);
+                }
+            }
             if (mode < -1 || mode >= COUNT) mode = -1;
         } catch (Exception e) {
             PayParser.LOGGER.warn("[PayAnim] Could not read payanim_gamble.properties, using defaults", e);
@@ -1380,6 +1440,11 @@ final class GambleGames {
             p.setProperty("realOdds", String.valueOf(realOdds));
             p.setProperty("boost", String.valueOf(boost));
             for (int i = 0; i < COUNT; i++) p.setProperty(KEYS[i] + ".on", String.valueOf(on[i]));
+            p.setProperty("others", String.valueOf(others));
+            for (int i = 0; i < COUNT; i++) {
+                p.setProperty(KEYS[i] + ".min", String.valueOf(gMin[i]));
+                p.setProperty(KEYS[i] + ".max", String.valueOf(gMax[i]));
+            }
             try (var out = Files.newOutputStream(file())) {
                 p.store(out, "PayAnim gamble settings");
             }

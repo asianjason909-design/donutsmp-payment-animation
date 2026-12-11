@@ -111,16 +111,19 @@ public class PayAnimMenu extends Screen {
         hit(1, 6, 62, 64, 14, this::toggleOdds);
         hit(1, 74, 62, 12, 14, () -> gChance(-5));
         hit(1, 158, 62, 12, 14, () -> gChance(5));
-        hit(1, 6, 80, 12, 14, () -> gFrom(-1));
-        hit(1, 104, 80, 12, 14, () -> gFrom(1));
-        hit(1, 120, 80, 12, 14, () -> gTo(-1));
-        hit(1, 218, 80, 12, 14, () -> gTo(1));
+        hit(1, 6, 80, 64, 14, this::toggleOthers);
+        hit(1, 74, 80, 12, 14, () -> gFrom(-1));
+        hit(1, 158, 80, 12, 14, () -> gFrom(1));
+        hit(1, 174, 80, 12, 14, () -> gTo(-1));
+        hit(1, 258, 80, 12, 14, () -> gTo(1));
         gRowTop = 100;
         gRowH = Math.max(13, Math.min(20, (h - gRowTop - 22) / GambleGames.COUNT));
         for (int i = 0; i < GambleGames.COUNT; i++) {
             final int gi = i;
             int y = gRowTop + i * gRowH;
-            hit(1, 6, y, lw - 72, gRowH - 1, () -> gSelect(gi));
+            hit(1, 6, y, lw - 150, gRowH - 1, () -> gSelect(gi));
+            hit(1, lw - 142, y, 12, gRowH - 1, () -> gAmount(gi, -1));
+            hit(1, lw - 84, y, 12, gRowH - 1, () -> gAmount(gi, 1));
             hit(1, lw - 62, y, 26, gRowH - 1, () -> gToggle(gi));
             hit(1, lw - 33, y, 27, gRowH - 1, () -> gTry(gi, null));
         }
@@ -207,6 +210,19 @@ public class PayAnimMenu extends Screen {
         AnimConfig.save();
         HudOverlay.uiSound("slot_stop", AnimConfig.master ? 1.3f : 0.8f, 0.6f);
         HudOverlay.vanillaSound(AnimConfig.master ? "block.beacon.activate" : "block.beacon.deactivate", 1.4f, 0.4f);
+    }
+
+    private void toggleOthers() {
+        GambleGames.others = !GambleGames.others;
+        GambleGames.save();
+        HudOverlay.uiSound("slot_stop", GambleGames.others ? 1.3f : 0.8f, 0.6f);
+    }
+
+    private void gAmount(int i, int dir) {
+        GambleGames.stepAmount(i, dir);
+        GambleGames.save();
+        HudOverlay.uiSound("tick", dir > 0 ? 1.5f : 1.1f, 0.6f);
+        HudOverlay.vanillaSound("block.note_block.hat", dir > 0 ? 1.6f : 1.2f, 0.3f);
     }
 
     private void toggleOdds() {
@@ -314,7 +330,7 @@ public class PayAnimMenu extends Screen {
         drawMasters(g, mx, my, now, HudOverlay.clamp01((ot - 600) / 300.0));
         double fa = HudOverlay.clamp01((ot - 1000) / 400.0);
         String foot = tab == 0 ? "ESC close | < > change a price range | chat: !payanim set <name> <min> <max>"
-            : tab == 1 ? "a gamble plays first when someone pays you | WIN = the animation, LOSE = just the small box"
+            : tab == 1 ? "PAY AMOUNT: that exact payment plays that game (e.g. $5M = slots) | WIN = animation, LOSE = small box"
             : "real payments only (tests don't count) | saved between sessions";
         txt(g, foot, 10, h - 9, 0x6B76A8, fa);
         drawBoot(g, w, h, ot);
@@ -722,10 +738,13 @@ public class PayAnimMenu extends Screen {
         g.fill(86, 74, 86 + barW2, 75, HudOverlay.argb(0x3A1020, fa2));
         g.fill(86, 74, 86 + barW2 * GambleGames.winChance / 100, 75, HudOverlay.argb(0x55FF88, fa2));
         txt(g, GambleGames.realOdds ? "the game decides" : "you set the chance", 176, 65, 0x8893C0, a);
-        arrowBox(g, mx, my, 6, 80, 110, 14, "FROM " + PayParser.format(GambleGames.minAmount), 0xFFD700, a);
+        toggleBox(g, mx, my, 6, 80, 64, 14, GambleGames.others ? "OTHERS: YES" : "OTHERS: NO", GambleGames.others, a);
+        double oa = GambleGames.others ? a : 0.35 * a;
+        arrowBox(g, mx, my, 74, 80, 96, 14, "FROM " + PayParser.format(GambleGames.minAmount), 0xFFD700, oa);
         String toTxt = GambleGames.maxAmount >= AnimConfig.INF / 10 ? "TO: NO LIMIT" : "TO " + PayParser.format(GambleGames.maxAmount);
-        arrowBox(g, mx, my, 120, 80, 110, 14, toTxt, 0xFFD700, a);
-        txt(g, GambleGames.triggerText(), 236, 83, GambleGames.maxAmount <= GambleGames.minAmount * 1.0001 ? 0xFFD700 : 0x8893C0, a);
+        arrowBox(g, mx, my, 174, 80, 96, 14, toTxt, 0xFFD700, oa);
+        if (lw > 330) txt(g, GambleGames.others ? "other amounts: random game" : "only set amounts gamble", 276, 83, 0x8893C0, a);
+        txt(g, "PAY AMOUNT", lw - 135, gRowTop - 9, 0xFFD700, a * 0.8);
 
         // game list
         for (int i = 0; i < n; i++) {
@@ -752,7 +771,18 @@ public class PayAnimMenu extends Screen {
             txt(g, GambleGames.NAMES[i], 30 + off, ty, dim ? 0x6B708A : (sel ? 0xFFFFFF : 0xC8D0E8), ra);
             if (forced) txt(g, "ALWAYS", 30 + off + this.font.width(GambleGames.NAMES[i]) + 6, ty, 0xFFD700, ra * (0.6 + 0.4 * Math.sin(now / 200.0)));
             String pct = GambleGames.chancePct(i) + "%";
-            txt(g, pct, lw - 68 - this.font.width(pct) + off, ty, GambleGames.realOdds ? 0x9FB4FF : 0x55FF88, ra * 0.9);
+            txt(g, pct, lw - 146 - this.font.width(pct) + off, ty, GambleGames.realOdds ? 0x9FB4FF : 0x55FF88, ra * 0.9);
+            boolean set = GambleGames.gMin[i] > 0;
+            int ax = lw - 142 + off;
+            g.fill(ax, y, ax + 70, y + bh, HudOverlay.argb(set ? HudOverlay.lerpRgb(0x141A33, 0xFFD700, 0.18) : 0x141A33, 0.9 * ra));
+            boolean hl = inside(mx, my, lw - 142, y, 12, bh), hr = inside(mx, my, lw - 84, y, 12, bh);
+            if (hl) g.fill(ax, y, ax + 12, y + bh, HudOverlay.argb(0xFFD700, 0.3 * ra));
+            if (hr) g.fill(ax + 58, y, ax + 70, y + bh, HudOverlay.argb(0xFFD700, 0.3 * ra));
+            txt(g, "<", ax + 3, ty, hl ? 0xFFFFFF : 0xFFD700, ra);
+            txt(g, ">", ax + 61, ty, hr ? 0xFFFFFF : 0xFFD700, ra);
+            String at = GambleGames.amountText(i);
+            txtC(g, at, ax + 35, ty, set ? 0xFFE08A : 0x6B76A8, ra);
+            if (set && ((now / 600) % 2) == 0) g.fill(ax, y + bh - 1, ax + 70, y + bh, HudOverlay.argb(0xFFD700, ra));
             boolean ho = inside(mx, my, lw - 62, y, 26, bh);
             int oc = GambleGames.on[i] ? 0x55FF88 : 0xFF5A5A;
             g.fill(lw - 62 + off, y, lw - 36 + off, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, oc, ho ? 0.45 : 0.2), 0.9 * ra));
