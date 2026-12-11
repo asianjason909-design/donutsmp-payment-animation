@@ -43,6 +43,10 @@ final class GambleGames {
     static final int[] COLORS = {0xFF4FD8, 0x3CC8FF, 0xFFD700, 0xF2F2F2, 0xFF5A5A, 0x55FF88, 0xC0C0D0, 0xFF8A1A, 0xB8864B, 0xE53935, 0x8FD14F};
 
     static final long PLAY_MS = 4700, RESULT_MS = 2000, TOTAL = PLAY_MS + RESULT_MS;
+    /** Each game's real odds (what the game itself gives you): slots 3-of-a-kind 1/25, wheel 5/12 winning segments,
+     *  coin 1/2, dice 15/36, card 78/169, plinko 74/256, scratch card 1/3, crash 49.5% to pass x2, boxes 1/3,
+     *  roulette 10/19 (red or 0), horse race 1/4. */
+    static final double[] REAL = {1 / 25.0, 5 / 12.0, 0.5, 15 / 36.0, 78 / 169.0, 74 / 256.0, 1 / 3.0, 0.495, 1 / 3.0, 10 / 19.0, 0.25};
     private static final String STAR = "★";
 
     // ------------------------------------------------------------ settings
@@ -50,6 +54,8 @@ final class GambleGames {
     static int mode = -1;          // -1 = random game, else always this game
     static int winChance = 50;     // percent
     static double minAmount = 1e6; // payments below this skip the gamble
+    static double maxAmount = AnimConfig.INF; // payments above this skip the gamble (= minAmount means an exact amount)
+    static boolean realOdds = true; // true: each game's own natural odds decide; false: the fixed win chance
     static boolean boost = true;   // a win plays the animation for amount x multiplier
     static final boolean[] on = {true, true, true, true, true, true, true, true, true, true, true};
 
@@ -93,7 +99,7 @@ final class GambleGames {
     }
 
     static boolean wants(double amount) {
-        return enabled && amount >= minAmount && anyOn();
+        return enabled && amount >= minAmount && amount <= maxAmount && anyOn();
     }
 
     static boolean busy() {
@@ -107,15 +113,30 @@ final class GambleGames {
         return ok.isEmpty() ? 0 : ok.get(RNG.nextInt(ok.size()));
     }
 
+    /** The game decides: with real odds the result is whatever the game naturally lands on. */
+    static boolean roll(int game) {
+        return realOdds ? RNG.nextDouble() < REAL[game] : RNG.nextInt(100) < winChance;
+    }
+
+    static int chancePct(int game) {
+        return realOdds ? (int) Math.round(REAL[game] * 100) : winChance;
+    }
+
+    static String triggerText() {
+        if (maxAmount <= minAmount * 1.0001) return "EXACTLY " + PayParser.format(minAmount);
+        if (maxAmount >= AnimConfig.INF / 10) return PayParser.format(minAmount) + " AND UP";
+        return PayParser.format(minAmount) + " TO " + PayParser.format(maxAmount);
+    }
+
     static void start(String player, double amount, boolean test) {
         if (QUEUE.size() >= 6) return;
-        boolean win = RNG.nextInt(100) < winChance;
-        QUEUE.add(build(chooseGame(), player, amount, win, test, RNG.nextLong()));
+        int game = chooseGame();
+        QUEUE.add(build(game, player, amount, roll(game), test, RNG.nextLong()));
     }
 
     /** Menu buttons: play one game now. forceWin null = use the win chance. */
     static void startForced(int game, String player, double amount, Boolean forceWin) {
-        boolean win = forceWin != null ? forceWin : RNG.nextInt(100) < winChance;
+        boolean win = forceWin != null ? forceWin : roll(game);
         QUEUE.add(build(game, player, amount, win, true, RNG.nextLong()));
     }
 
@@ -147,11 +168,13 @@ final class GambleGames {
         if (t >= TOTAL) {
             Run r = active;
             active = null;
-            if (r.win) {
-                double amt = boost ? Math.min(r.amount * r.mult, 1.0e12) : r.amount;
-                SceneManager.playAnimation(amt, r.player);
-            } else {
-                HudOverlay.toast(r.player, r.amount);
+            if (AnimConfig.master) {
+                if (r.win) {
+                    double amt = boost ? Math.min(r.amount * r.mult, 1.0e12) : r.amount;
+                    SceneManager.playAnimation(amt, r.player);
+                } else {
+                    HudOverlay.toast(r.player, r.amount);
+                }
             }
         }
     }
@@ -639,7 +662,7 @@ final class GambleGames {
             case 9 -> drawRoulette(g, font, r, ax, ay, aw, ah, t, fade);
             default -> drawHorse(g, font, r, ax, ay, aw, ah, t, fade);
         }
-        String foot = "WIN CHANCE " + winChance + "%" + (r.test ? "   (test)" : "");
+        String foot = (realOdds ? "REAL ODDS " : "WIN CHANCE ") + chancePct(r.game) + "%" + (r.test ? "   (test)" : "");
         g.text(font, foot, x1 + 6, y2 - 11, HudOverlay.argb(0x7F8CC0, fade), false);
         m.popMatrix();
 
@@ -1335,6 +1358,9 @@ final class GambleGames {
             mode = Integer.parseInt(p.getProperty("mode", "-1"));
             winChance = Math.max(0, Math.min(100, Integer.parseInt(p.getProperty("winChance", "50"))));
             minAmount = Double.parseDouble(p.getProperty("minAmount", "1000000"));
+            maxAmount = Double.parseDouble(p.getProperty("maxAmount", String.valueOf(AnimConfig.INF)));
+            if (maxAmount < minAmount) maxAmount = minAmount;
+            realOdds = Boolean.parseBoolean(p.getProperty("realOdds", "true"));
             boost = Boolean.parseBoolean(p.getProperty("boost", "true"));
             for (int i = 0; i < COUNT; i++) on[i] = Boolean.parseBoolean(p.getProperty(KEYS[i] + ".on", "true"));
             if (mode < -1 || mode >= COUNT) mode = -1;
@@ -1350,6 +1376,8 @@ final class GambleGames {
             p.setProperty("mode", String.valueOf(mode));
             p.setProperty("winChance", String.valueOf(winChance));
             p.setProperty("minAmount", String.valueOf(minAmount));
+            p.setProperty("maxAmount", String.valueOf(maxAmount));
+            p.setProperty("realOdds", String.valueOf(realOdds));
             p.setProperty("boost", String.valueOf(boost));
             for (int i = 0; i < COUNT; i++) p.setProperty(KEYS[i] + ".on", String.valueOf(on[i]));
             try (var out = Files.newOutputStream(file())) {

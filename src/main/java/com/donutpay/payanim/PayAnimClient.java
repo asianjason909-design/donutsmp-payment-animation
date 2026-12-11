@@ -164,13 +164,43 @@ public class PayAnimClient implements ClientModInitializer {
                             say("Usage: !payanim gamble chance <0-100>");
                         }
                     }
+                    case "exact" -> {
+                        Double v = p.length > 2 ? PayParser.parseBare(p[2]) : null;
+                        if (v == null) say("Usage: !payanim gamble exact <amount>   e.g. 5M");
+                        else {
+                            GambleGames.minAmount = v;
+                            GambleGames.maxAmount = v;
+                            GambleGames.save();
+                            say("Gambles now play only for " + GambleGames.triggerText());
+                        }
+                    }
+                    case "to" -> {
+                        String t = p.length > 2 ? p[2].toLowerCase(Locale.ROOT) : "";
+                        Double v = (t.equals("none") || t.equals("max")) ? Double.valueOf(AnimConfig.INF) : PayParser.parseBare(t);
+                        if (v == null) say("Usage: !payanim gamble to <amount|none>");
+                        else {
+                            GambleGames.maxAmount = Math.max(v, GambleGames.minAmount);
+                            GambleGames.save();
+                            say("Gambles now play for " + GambleGames.triggerText());
+                        }
+                    }
+                    case "odds" -> {
+                        String o = p.length > 2 ? p[2].toLowerCase(Locale.ROOT) : "";
+                        if (!o.equals("real") && !o.equals("fixed")) say("Usage: !payanim gamble odds real|fixed");
+                        else {
+                            GambleGames.realOdds = o.equals("real");
+                            GambleGames.save();
+                            say(GambleGames.realOdds ? "Each game now decides the result with its own real odds." : "Using your fixed win chance: " + GambleGames.winChance + "%");
+                        }
+                    }
                     case "from" -> {
                         Double v = p.length > 2 ? PayParser.parseBare(p[2]) : null;
                         if (v == null) say("Usage: !payanim gamble from <amount>   e.g. 10M");
                         else {
                             GambleGames.minAmount = v;
+                            if (GambleGames.maxAmount < v) GambleGames.maxAmount = v;
                             GambleGames.save();
-                            say("Gambles now start from " + PayParser.format(v));
+                            say("Gambles now play for " + GambleGames.triggerText());
                         }
                     }
                     case "test" -> {
@@ -181,7 +211,16 @@ public class PayAnimClient implements ClientModInitializer {
                         if (gi < 0) say("Usage: !payanim gamble test <slots|wheel|coin|dice|card|plinko|scratch|crash|boxes|roulette|horse> [win|lose]");
                         else GambleGames.startForced(gi, nm, Math.max(GambleGames.minAmount, 1e7), win);
                     }
-                    default -> say("Gamble: !payanim gamble on|off | chance <0-100> | from <amount> | test <game> [win|lose]");
+                    default -> say("Gamble: !payanim gamble on|off | exact <amount> | from <amount> | to <amount|none> | odds real|fixed | chance <0-100> | test <game> [win|lose]");
+                }
+            }
+            case "animations", "anims" -> {
+                String s2 = p.length > 1 ? p[1].toLowerCase(Locale.ROOT) : "";
+                if (!s2.equals("on") && !s2.equals("off")) say("Usage: !payanim animations on|off");
+                else {
+                    AnimConfig.master = s2.equals("on");
+                    AnimConfig.save();
+                    say("Pay animations are now " + (AnimConfig.master ? "ON" : "OFF"));
                 }
             }
             case "lb", "leaderboard" -> {
@@ -191,7 +230,7 @@ public class PayAnimClient implements ClientModInitializer {
                     say("#" + (i + 1) + " " + top.get(i).name + " - " + PayParser.format(top.get(i).total) + " (" + top.get(i).count + ")");
                 }
             }
-            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset | gamble ... | lb");
+            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset | animations on/off | gamble ... | lb");
         }
     }
 }

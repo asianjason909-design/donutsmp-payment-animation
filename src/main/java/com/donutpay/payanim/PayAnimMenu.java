@@ -93,6 +93,10 @@ public class PayAnimMenu extends Screen {
         hit(-1, w - 56, 8, 48, 16, this::onClose);
         hit(0, rx, ry + rh + 60, rw, 16, () -> playFull(selected));
 
+        // master switches (top right, every tab)
+        hit(-1, w - 152, 24, 74, 12, this::toggleAnims);
+        hit(-1, w - 74, 24, 66, 12, this::toggleGamble);
+
         // tab bar
         for (int i = 0; i < TABS.length; i++) {
             final int ti = i;
@@ -104,11 +108,14 @@ public class PayAnimMenu extends Screen {
         hit(1, 74, 44, 12, 14, () -> gMode(-1));
         hit(1, 182, 44, 12, 14, () -> gMode(1));
         hit(1, 198, 44, 72, 14, this::toggleBoost);
-        hit(1, 6, 62, 12, 14, () -> gChance(-5));
-        hit(1, 94, 62, 12, 14, () -> gChance(5));
-        hit(1, 110, 62, 12, 14, () -> gFrom(-1));
-        hit(1, 214, 62, 12, 14, () -> gFrom(1));
-        gRowTop = 82;
+        hit(1, 6, 62, 64, 14, this::toggleOdds);
+        hit(1, 74, 62, 12, 14, () -> gChance(-5));
+        hit(1, 158, 62, 12, 14, () -> gChance(5));
+        hit(1, 6, 80, 12, 14, () -> gFrom(-1));
+        hit(1, 104, 80, 12, 14, () -> gFrom(1));
+        hit(1, 120, 80, 12, 14, () -> gTo(-1));
+        hit(1, 218, 80, 12, 14, () -> gTo(1));
+        gRowTop = 100;
         gRowH = Math.max(13, Math.min(20, (h - gRowTop - 22) / GambleGames.COUNT));
         for (int i = 0; i < GambleGames.COUNT; i++) {
             final int gi = i;
@@ -195,6 +202,27 @@ public class PayAnimMenu extends Screen {
         HudOverlay.uiSound("slot_stop", GambleGames.enabled ? 1.3f : 0.8f, 0.6f);
     }
 
+    private void toggleAnims() {
+        AnimConfig.master = !AnimConfig.master;
+        AnimConfig.save();
+        HudOverlay.uiSound("slot_stop", AnimConfig.master ? 1.3f : 0.8f, 0.6f);
+        HudOverlay.vanillaSound(AnimConfig.master ? "block.beacon.activate" : "block.beacon.deactivate", 1.4f, 0.4f);
+    }
+
+    private void toggleOdds() {
+        GambleGames.realOdds = !GambleGames.realOdds;
+        GambleGames.save();
+        HudOverlay.uiSound("slot_stop", GambleGames.realOdds ? 1.3f : 1.0f, 0.6f);
+    }
+
+    private void gTo(int dir) {
+        int idx = Math.max(1, Math.min(AnimConfig.STEPS.length - 1, AnimConfig.nearestStep(GambleGames.maxAmount) + dir));
+        GambleGames.maxAmount = AnimConfig.STEPS[idx];
+        if (GambleGames.maxAmount < GambleGames.minAmount) GambleGames.minAmount = GambleGames.maxAmount;
+        GambleGames.save();
+        HudOverlay.uiSound("tick", dir > 0 ? 1.5f : 1.1f, 0.6f);
+    }
+
     private void toggleBoost() {
         GambleGames.boost = !GambleGames.boost;
         GambleGames.save();
@@ -219,6 +247,7 @@ public class PayAnimMenu extends Screen {
     private void gFrom(int dir) {
         int idx = Math.max(0, Math.min(AnimConfig.STEPS.length - 2, AnimConfig.nearestStep(GambleGames.minAmount) + dir));
         GambleGames.minAmount = AnimConfig.STEPS[idx];
+        if (GambleGames.maxAmount < GambleGames.minAmount) GambleGames.maxAmount = GambleGames.minAmount;
         GambleGames.save();
         HudOverlay.uiSound("tick", dir > 0 ? 1.5f : 1.1f, 0.6f);
     }
@@ -282,6 +311,7 @@ public class PayAnimMenu extends Screen {
         }
         drawTitle(g, w, mx, my, now, ot);
         drawTabs(g, mx, my, now, ot);
+        drawMasters(g, mx, my, now, HudOverlay.clamp01((ot - 600) / 300.0));
         double fa = HudOverlay.clamp01((ot - 1000) / 400.0);
         String foot = tab == 0 ? "ESC close | < > change a price range | chat: !payanim set <name> <min> <max>"
             : tab == 1 ? "a gamble plays first when someone pays you | WIN = the animation, LOSE = just the small box"
@@ -463,6 +493,14 @@ public class PayAnimMenu extends Screen {
             g.fill(ON_X + off, y, ON_X + ON_W + off, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, oc, ho ? 0.45 : 0.2), 0.9 * ra));
             txtC(g, AnimConfig.on[i] ? "ON" : "OFF", ON_X + ON_W / 2 + off, y + (bh - 8) / 2, oc, ra);
         }
+        if (!AnimConfig.master) {
+            int y1 = rowTop, y2 = rowTop + n * rowH;
+            for (int x = 6; x < lw - 6; x += 12) g.fill(x, y1, Math.min(lw - 6, x + 6), y2, HudOverlay.argb(0x000000, 0.35));
+            int cy = (y1 + y2) / 2;
+            g.fill(6, cy - 12, lw - 6, cy + 12, HudOverlay.argb(0x200008, 0.85));
+            txtC(g, "PAY ANIMATIONS ARE OFF", lw / 2, cy - 8, 0xFF5A5A, 1.0);
+            txtC(g, "turn them back on with ANIMS at the top", lw / 2, cy + 2, 0xC8A0A0, 0.9);
+        }
         double ha = HudOverlay.clamp01((ot - 550) / 300.0);
         txt(g, "FROM", MIN_X + 22, 41, 0x6B76A8, ha);
         txt(g, "UP TO", MAX_X + 20, 41, 0x6B76A8, ha);
@@ -636,6 +674,14 @@ public class PayAnimMenu extends Screen {
         }
     }
 
+    private void drawMasters(GuiGraphicsExtractor g, int mx, int my, long now, double a) {
+        int w = this.width;
+        toggleBox(g, mx, my, w - 152, 24, 74, 12, AnimConfig.master ? "ANIMS ON" : "ANIMS OFF", AnimConfig.master, a);
+        toggleBox(g, mx, my, w - 74, 24, 66, 12, GambleGames.enabled ? "GAMBLE ON" : "GAMBLE OFF", GambleGames.enabled, a);
+        if (!AnimConfig.master && ((now / 400) % 2) == 0) g.fill(w - 152, 24, w - 150, 36, HudOverlay.argb(0xFF5A5A, a));
+        if (!GambleGames.enabled && ((now / 400) % 2) == 0) g.fill(w - 74, 24, w - 72, 36, HudOverlay.argb(0xFF5A5A, a));
+    }
+
     private void toggleBox(GuiGraphicsExtractor g, int mx, int my, int x, int y, int bw, int bh, String label, boolean onState, double a) {
         boolean hov = inside(mx, my, x, y, bw, bh);
         int c = onState ? 0x55FF88 : 0xFF5A5A;
@@ -669,12 +715,17 @@ public class PayAnimMenu extends Screen {
         String mode = GambleGames.mode < 0 ? "RANDOM GAME" : GambleGames.NAMES[GambleGames.mode];
         arrowBox(g, mx, my, 74, 44, 120, 14, mode, pink, a);
         toggleBox(g, mx, my, 198, 44, 72, 14, GambleGames.boost ? "WIN BOOST ON" : "WIN BOOST OFF", GambleGames.boost, a);
-        arrowBox(g, mx, my, 6, 62, 100, 14, "WIN " + GambleGames.winChance + "%", 0x55FF88, a);
-        int barW2 = 100 - 24;
-        g.fill(18, 74, 18 + barW2, 75, HudOverlay.argb(0x3A1020, a));
-        g.fill(18, 74, 18 + barW2 * GambleGames.winChance / 100, 75, HudOverlay.argb(0x55FF88, a));
-        arrowBox(g, mx, my, 110, 62, 116, 14, "FROM " + PayParser.format(GambleGames.minAmount), 0xFFD700, a);
-        if (lw > 300) txt(g, "11 games", 232, 65, 0x8893C0, a);
+        toggleBox(g, mx, my, 6, 62, 64, 14, GambleGames.realOdds ? "REAL ODDS" : "FIXED ODDS", true, a);
+        double fa2 = GambleGames.realOdds ? 0.35 * a : a;
+        arrowBox(g, mx, my, 74, 62, 96, 14, "WIN " + GambleGames.winChance + "%", 0x55FF88, fa2);
+        int barW2 = 96 - 24;
+        g.fill(86, 74, 86 + barW2, 75, HudOverlay.argb(0x3A1020, fa2));
+        g.fill(86, 74, 86 + barW2 * GambleGames.winChance / 100, 75, HudOverlay.argb(0x55FF88, fa2));
+        txt(g, GambleGames.realOdds ? "the game decides" : "you set the chance", 176, 65, 0x8893C0, a);
+        arrowBox(g, mx, my, 6, 80, 110, 14, "FROM " + PayParser.format(GambleGames.minAmount), 0xFFD700, a);
+        String toTxt = GambleGames.maxAmount >= AnimConfig.INF / 10 ? "TO: NO LIMIT" : "TO " + PayParser.format(GambleGames.maxAmount);
+        arrowBox(g, mx, my, 120, 80, 110, 14, toTxt, 0xFFD700, a);
+        txt(g, GambleGames.triggerText(), 236, 83, GambleGames.maxAmount <= GambleGames.minAmount * 1.0001 ? 0xFFD700 : 0x8893C0, a);
 
         // game list
         for (int i = 0; i < n; i++) {
@@ -700,6 +751,8 @@ public class PayAnimMenu extends Screen {
             txt(g, (i + 1 < 10 ? " " : "") + (i + 1) + ".", 12 + off, ty, 0x6B76A8, ra);
             txt(g, GambleGames.NAMES[i], 30 + off, ty, dim ? 0x6B708A : (sel ? 0xFFFFFF : 0xC8D0E8), ra);
             if (forced) txt(g, "ALWAYS", 30 + off + this.font.width(GambleGames.NAMES[i]) + 6, ty, 0xFFD700, ra * (0.6 + 0.4 * Math.sin(now / 200.0)));
+            String pct = GambleGames.chancePct(i) + "%";
+            txt(g, pct, lw - 68 - this.font.width(pct) + off, ty, GambleGames.realOdds ? 0x9FB4FF : 0x55FF88, ra * 0.9);
             boolean ho = inside(mx, my, lw - 62, y, 26, bh);
             int oc = GambleGames.on[i] ? 0x55FF88 : 0xFF5A5A;
             g.fill(lw - 62 + off, y, lw - 36 + off, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, oc, ho ? 0.45 : 0.2), 0.9 * ra));

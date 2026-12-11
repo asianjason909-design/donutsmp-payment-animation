@@ -41,6 +41,8 @@ final class AnimConfig {
     static final double[] min = DEF_MIN.clone();
     static final double[] max = DEF_MAX.clone();
     static final boolean[] on = {true, true, true, true, true, true, true};
+    /** Master switch: false = no pay animations at all (the gamble can still run). */
+    static boolean master = true;
 
     private AnimConfig() {}
 
@@ -152,6 +154,7 @@ final class AnimConfig {
             try (var in = Files.newInputStream(f)) {
                 p.load(in);
             }
+            master = Boolean.parseBoolean(p.getProperty("animations.on", "true"));
             for (int i = 0; i < COUNT; i++) {
                 try {
                     min[i] = Double.parseDouble(p.getProperty(KEYS[i] + ".min", String.valueOf(DEF_MIN[i])));
@@ -174,6 +177,7 @@ final class AnimConfig {
     static void save() {
         try {
             Properties p = new Properties();
+            p.setProperty("animations.on", String.valueOf(master));
             for (int i = 0; i < COUNT; i++) {
                 p.setProperty(KEYS[i] + ".min", String.valueOf(min[i]));
                 p.setProperty(KEYS[i] + ".max", String.valueOf(max[i]));

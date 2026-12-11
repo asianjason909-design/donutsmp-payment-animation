@@ -22,7 +22,7 @@ final class SceneManager {
             GambleGames.start(payer, amount, test);
             return;
         }
-        playAnimation(amount, payer);
+        if (AnimConfig.master) playAnimation(amount, payer);
     }
 
     /** Normal animation for this amount (also used for the gamble win celebration). */
