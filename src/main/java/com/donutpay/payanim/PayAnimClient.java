@@ -24,6 +24,8 @@ public class PayAnimClient implements ClientModInitializer {
     public void onInitializeClient() {
         PayParser.loadConfig();
         AnimConfig.load();
+        GambleGames.load();
+        Leaderboard.load();
         HudOverlay.register();
         registerKey();
 
@@ -31,7 +33,7 @@ public class PayAnimClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (overlay) return;
             PayParser.Payment p = PayParser.parse(message.getString());
-            if (p != null) SceneManager.play(p.amount(), p.player());
+            if (p != null) SceneManager.onPayment(p.amount(), p.player(), true);
         });
 
         ClientSendMessageEvents.ALLOW_CHAT.register(msg -> {
@@ -59,7 +61,7 @@ public class PayAnimClient implements ClientModInitializer {
                 if (v == null) return false;
                 amount = v;
             }
-            SceneManager.play(amount, testName);
+            SceneManager.onPayment(amount, testName, false);
             return false; // never sent to the server
         });
 
@@ -145,7 +147,51 @@ public class PayAnimClient implements ClientModInitializer {
                     say(AnimConfig.NAMES[i] + " now plays from " + PayParser.format(AnimConfig.min[i]) + " up to " + AnimConfig.fmt(AnimConfig.max[i]));
                 }
             }
-            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset");
+            case "gamble" -> {
+                String sub = p.length > 1 ? p[1].toLowerCase(Locale.ROOT) : "";
+                switch (sub) {
+                    case "on", "off" -> {
+                        GambleGames.enabled = sub.equals("on");
+                        GambleGames.save();
+                        say("Gamble is now " + (GambleGames.enabled ? "ON" : "OFF"));
+                    }
+                    case "chance" -> {
+                        try {
+                            GambleGames.winChance = Math.max(0, Math.min(100, Integer.parseInt(p[2].replace("%", ""))));
+                            GambleGames.save();
+                            say("Win chance is now " + GambleGames.winChance + "%");
+                        } catch (Exception e) {
+                            say("Usage: !payanim gamble chance <0-100>");
+                        }
+                    }
+                    case "from" -> {
+                        Double v = p.length > 2 ? PayParser.parseBare(p[2]) : null;
+                        if (v == null) say("Usage: !payanim gamble from <amount>   e.g. 10M");
+                        else {
+                            GambleGames.minAmount = v;
+                            GambleGames.save();
+                            say("Gambles now start from " + PayParser.format(v));
+                        }
+                    }
+                    case "test" -> {
+                        int gi = p.length > 2 ? GambleGames.indexOf(p[2]) : -1;
+                        Boolean win = p.length > 3 ? Boolean.valueOf(p[3].equalsIgnoreCase("win")) : null;
+                        Minecraft mc = Minecraft.getInstance();
+                        String nm = mc.player != null ? mc.player.getName().getString() : "TestPlayer";
+                        if (gi < 0) say("Usage: !payanim gamble test <slots|wheel|coin|dice|card|plinko|scratch|crash|boxes|roulette|horse> [win|lose]");
+                        else GambleGames.startForced(gi, nm, Math.max(GambleGames.minAmount, 1e7), win);
+                    }
+                    default -> say("Gamble: !payanim gamble on|off | chance <0-100> | from <amount> | test <game> [win|lose]");
+                }
+            }
+            case "lb", "leaderboard" -> {
+                var top = Leaderboard.top(5);
+                if (top.isEmpty()) say("Leaderboard is empty.");
+                for (int i = 0; i < top.size(); i++) {
+                    say("#" + (i + 1) + " " + top.get(i).name + " - " + PayParser.format(top.get(i).total) + " (" + top.get(i).count + ")");
+                }
+            }
+            default -> say("Commands: !payanim (menu) | list | set <name> <min> <max|none> | on/off <name> | reset | gamble ... | lb");
         }
     }
 }

@@ -34,6 +34,24 @@ public class PayAnimMenu extends Screen {
 
     private int lw, rowTop, rowH, rx, ry, rw, rh, barX, barW, barY;
 
+    // tabs: 0 animations, 1 gamble, 2 leaderboard
+    static final String[] TABS = {"ANIMATIONS", "GAMBLE", "LEADERBOARD"};
+    static final int[] TAB_COL = {0x5AD8FF, 0xFF4FD8, 0xFFD700};
+    private static int tab = 0;
+    private long tabSince = System.currentTimeMillis();
+    private int tabFrom = tab;
+    private final List<Button> btns = new ArrayList<>();
+    private final List<Integer> btnTab = new ArrayList<>();
+
+    // gamble tab
+    private static int gSel = 0;
+    private GambleGames.Run gPrev;
+    private boolean gPrevWin = true;
+    private int gPrevGame = -1;
+    private int gRowTop, gRowH;
+    // leaderboard tab
+    private long lbConfirmUntil;
+
     public PayAnimMenu() {
         super(Component.literal("PayAnim Control Room"));
     }
@@ -48,34 +66,90 @@ public class PayAnimMenu extends Screen {
     protected void init() {
         int w = this.width, h = this.height;
         lw = Math.max(300, (int) (w * 0.62));
-        rowTop = 40;
+        rowTop = 50;
         rowH = Math.max(20, Math.min(30, (h - rowTop - 70) / AnimConfig.COUNT));
         rx = lw + 12;
         rw = Math.max(120, w - rx - 8);
         rh = (int) (rw * (double) h / w);
-        ry = 40;
+        ry = 50;
         barX = 10;
         barW = w - 20;
         barY = h - 46;
+        btns.clear();
+        btnTab.clear();
         for (int i = 0; i < AnimConfig.COUNT; i++) {
             final int idx = i;
             int y = rowTop + i * rowH;
             int bh = rowH - 2;
-            hit(NAME_X, y, NAME_W, bh, () -> select(idx));
-            hit(MIN_X, y, 12, bh, () -> change(idx, true, -1));
-            hit(MIN_X + CTRL_W - 12, y, 12, bh, () -> change(idx, true, 1));
-            hit(MAX_X, y, 12, bh, () -> change(idx, false, -1));
-            hit(MAX_X + CTRL_W - 12, y, 12, bh, () -> change(idx, false, 1));
-            hit(PLAY_X, y, PLAY_W, bh, () -> playFull(idx));
-            hit(ON_X, y, ON_W, bh, () -> toggle(idx));
+            hit(0, NAME_X, y, NAME_W, bh, () -> select(idx));
+            hit(0, MIN_X, y, 12, bh, () -> change(idx, true, -1));
+            hit(0, MIN_X + CTRL_W - 12, y, 12, bh, () -> change(idx, true, 1));
+            hit(0, MAX_X, y, 12, bh, () -> change(idx, false, -1));
+            hit(0, MAX_X + CTRL_W - 12, y, 12, bh, () -> change(idx, false, 1));
+            hit(0, PLAY_X, y, PLAY_W, bh, () -> playFull(idx));
+            hit(0, ON_X, y, ON_W, bh, () -> toggle(idx));
         }
-        hit(w - 112, 8, 52, 16, this::resetAll);
-        hit(w - 56, 8, 48, 16, this::onClose);
-        hit(rx, ry + rh + 60, rw, 16, () -> playFull(selected));
+        hit(0, w - 112, 8, 52, 16, this::resetAll);
+        hit(-1, w - 56, 8, 48, 16, this::onClose);
+        hit(0, rx, ry + rh + 60, rw, 16, () -> playFull(selected));
+
+        // tab bar
+        for (int i = 0; i < TABS.length; i++) {
+            final int ti = i;
+            hit(-1, 10 + i * 78, 24, 74, 12, () -> switchTab(ti));
+        }
+
+        // ---- gamble tab
+        hit(1, 6, 44, 64, 14, this::toggleGamble);
+        hit(1, 74, 44, 12, 14, () -> gMode(-1));
+        hit(1, 182, 44, 12, 14, () -> gMode(1));
+        hit(1, 198, 44, 72, 14, this::toggleBoost);
+        hit(1, 6, 62, 12, 14, () -> gChance(-5));
+        hit(1, 94, 62, 12, 14, () -> gChance(5));
+        hit(1, 110, 62, 12, 14, () -> gFrom(-1));
+        hit(1, 214, 62, 12, 14, () -> gFrom(1));
+        gRowTop = 82;
+        gRowH = Math.max(13, Math.min(20, (h - gRowTop - 22) / GambleGames.COUNT));
+        for (int i = 0; i < GambleGames.COUNT; i++) {
+            final int gi = i;
+            int y = gRowTop + i * gRowH;
+            hit(1, 6, y, lw - 72, gRowH - 1, () -> gSelect(gi));
+            hit(1, lw - 62, y, 26, gRowH - 1, () -> gToggle(gi));
+            hit(1, lw - 33, y, 27, gRowH - 1, () -> gTry(gi, null));
+        }
+        int half = (rw - 4) / 2;
+        hit(1, rx, ry + rh + 52, half, 16, () -> gTry(gSel, Boolean.TRUE));
+        hit(1, rx + half + 4, ry + rh + 52, half, 16, () -> gTry(gSel, Boolean.FALSE));
+
+        // ---- leaderboard tab
+        hit(2, w - 96, h - 40, 88, 14, this::lbReset);
+        applyTabs();
     }
 
-    private void hit(int x, int y, int bw, int bh, Runnable r) {
-        this.addRenderableWidget(Button.builder(Component.empty(), b -> r.run()).bounds(x, y, bw, bh).build());
+    private void applyTabs() {
+        for (int i = 0; i < btns.size(); i++) {
+            int bt = btnTab.get(i);
+            boolean v = bt < 0 || bt == tab;
+            btns.get(i).visible = v;
+            btns.get(i).active = v;
+        }
+    }
+
+    private void switchTab(int t) {
+        if (t == tab) return;
+        tabFrom = tab;
+        tab = t;
+        tabSince = System.currentTimeMillis();
+        applyTabs();
+        HudOverlay.uiSound("swoosh_short", 1.2f + 0.1f * t, 0.6f);
+        HudOverlay.vanillaSound("ui.button.click", 1.2f, 0.4f);
+    }
+
+    private void hit(int tabId, int x, int y, int bw, int bh, Runnable r) {
+        Button b = Button.builder(Component.empty(), btn -> r.run()).bounds(x, y, bw, bh).build();
+        this.addRenderableWidget(b);
+        btns.add(b);
+        btnTab.add(tabId);
     }
 
     // ================================================================ actions
@@ -115,6 +189,72 @@ public class PayAnimMenu extends Screen {
         else HudOverlay.start(name, amt, AnimConfig.LEVEL[i]);
     }
 
+    private void toggleGamble() {
+        GambleGames.enabled = !GambleGames.enabled;
+        GambleGames.save();
+        HudOverlay.uiSound("slot_stop", GambleGames.enabled ? 1.3f : 0.8f, 0.6f);
+    }
+
+    private void toggleBoost() {
+        GambleGames.boost = !GambleGames.boost;
+        GambleGames.save();
+        HudOverlay.uiSound("slot_stop", GambleGames.boost ? 1.3f : 0.8f, 0.6f);
+    }
+
+    private void gMode(int dir) {
+        int m = GambleGames.mode + dir;
+        if (m < -1) m = GambleGames.COUNT - 1;
+        if (m >= GambleGames.COUNT) m = -1;
+        GambleGames.mode = m;
+        GambleGames.save();
+        HudOverlay.uiSound("tick", dir > 0 ? 1.5f : 1.1f, 0.6f);
+    }
+
+    private void gChance(int d) {
+        GambleGames.winChance = Math.max(0, Math.min(100, GambleGames.winChance + d));
+        GambleGames.save();
+        HudOverlay.uiSound("tick", 0.8f + GambleGames.winChance / 100f, 0.6f);
+    }
+
+    private void gFrom(int dir) {
+        int idx = Math.max(0, Math.min(AnimConfig.STEPS.length - 2, AnimConfig.nearestStep(GambleGames.minAmount) + dir));
+        GambleGames.minAmount = AnimConfig.STEPS[idx];
+        GambleGames.save();
+        HudOverlay.uiSound("tick", dir > 0 ? 1.5f : 1.1f, 0.6f);
+    }
+
+    private void gSelect(int i) {
+        gSel = i;
+        gPrevGame = -1;
+        HudOverlay.uiSound("tick", 1.3f, 0.6f);
+    }
+
+    private void gToggle(int i) {
+        GambleGames.on[i] = !GambleGames.on[i];
+        GambleGames.save();
+        HudOverlay.uiSound("slot_stop", GambleGames.on[i] ? 1.3f : 0.8f, 0.5f);
+    }
+
+    private void gTry(int i, Boolean win) {
+        String name = playerName();
+        double amt = Math.max(GambleGames.minAmount, 1e7);
+        this.onClose();
+        GambleGames.startForced(i, name, amt, win);
+    }
+
+    private void lbReset() {
+        long now = System.currentTimeMillis();
+        if (now < lbConfirmUntil) {
+            Leaderboard.reset();
+            lbConfirmUntil = 0;
+            tabSince = now;
+            HudOverlay.uiSound("impact_hit", 0.8f, 0.6f);
+        } else {
+            lbConfirmUntil = now + 3000;
+            HudOverlay.uiSound("alarm_beep", 1f, 0.5f);
+        }
+    }
+
     private static String playerName() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null ? mc.player.getName().getString() : "Steve";
@@ -130,12 +270,23 @@ public class PayAnimMenu extends Screen {
         for (int i = 0; i < share.length; i++) share[i] = AnimConfig.shareOf(i);
 
         drawBackground(g, w, h, now);
-        drawRows(g, mx, my, now, ot, share);
-        drawPreview(g, w, h, mx, my, now, ot, share);
-        drawPriceMap(g, w, h, now, ot);
+        double tt = Math.min(ot, now - tabSince);
+        if (tab == 0) {
+            drawRows(g, mx, my, now, ot, share);
+            drawPreview(g, w, h, mx, my, now, ot, share);
+            drawPriceMap(g, w, h, now, ot);
+        } else if (tab == 1) {
+            drawGamble(g, w, h, mx, my, now, tt);
+        } else {
+            drawLeaderboard(g, w, h, mx, my, now, tt);
+        }
         drawTitle(g, w, mx, my, now, ot);
+        drawTabs(g, mx, my, now, ot);
         double fa = HudOverlay.clamp01((ot - 1000) / 400.0);
-        txt(g, "ESC close | < > change a price range | chat: !payanim set <name> <min> <max>", 10, h - 9, 0x6B76A8, fa);
+        String foot = tab == 0 ? "ESC close | < > change a price range | chat: !payanim set <name> <min> <max>"
+            : tab == 1 ? "a gamble plays first when someone pays you | WIN = the animation, LOSE = just the small box"
+            : "real payments only (tests don't count) | saved between sessions";
+        txt(g, foot, 10, h - 9, 0x6B76A8, fa);
         drawBoot(g, w, h, ot);
     }
 
@@ -236,9 +387,8 @@ public class PayAnimMenu extends Screen {
             scaledText(g, shown, 10 - ox - 1.5, 9, 1.6f, 0x3CF0FF, 0.7);
         }
         scaledText(g, shown, 10, 9, 1.6f, 0xFFFFFF, 1.0);
-        txt(g, "price ranges | live previews | sound test", 12, 24, 0x7F8CC0, HudOverlay.clamp01((ot - 900) / 400.0));
         double ba = HudOverlay.clamp01((ot - 700) / 300.0);
-        drawBtn(g, mx, my, w - 112, 8, 52, 16, "RESET", 0xFFB347, ba, now);
+        if (tab == 0) drawBtn(g, mx, my, w - 112, 8, 52, 16, "RESET", 0xFFB347, ba, now);
         drawBtn(g, mx, my, w - 56, 8, 48, 16, "CLOSE", 0xFF6A6A, ba, now);
     }
 
@@ -260,7 +410,7 @@ public class PayAnimMenu extends Screen {
     // ------------------------------------------------ the list of animations
     private void drawRows(GuiGraphicsExtractor g, int mx, int my, long now, double ot, double[] share) {
         int n = AnimConfig.COUNT;
-        panel(g, 3, 34, lw, rowTop + n * rowH + 2, 0x5AD8FF, now, HudOverlay.clamp01(ot / 400.0));
+        panel(g, 3, 38, lw, rowTop + n * rowH + 2, 0x5AD8FF, now, HudOverlay.clamp01(ot / 400.0));
         for (int i = 0; i < n; i++) {
             double ra = HudOverlay.clamp01((ot - (500 + i * 90)) / 250.0);
             if (ra <= 0) continue;
@@ -313,10 +463,9 @@ public class PayAnimMenu extends Screen {
             g.fill(ON_X + off, y, ON_X + ON_W + off, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, oc, ho ? 0.45 : 0.2), 0.9 * ra));
             txtC(g, AnimConfig.on[i] ? "ON" : "OFF", ON_X + ON_W / 2 + off, y + (bh - 8) / 2, oc, ra);
         }
-        txt(g, "ANIMATION", 14, 35, 0x6B76A8, HudOverlay.clamp01((ot - 500) / 300.0) * 0.0 + 0.0);
         double ha = HudOverlay.clamp01((ot - 550) / 300.0);
-        txt(g, "FROM", MIN_X + 22, 36, 0x6B76A8, ha);
-        txt(g, "UP TO", MAX_X + 20, 36, 0x6B76A8, ha);
+        txt(g, "FROM", MIN_X + 22, 41, 0x6B76A8, ha);
+        txt(g, "UP TO", MAX_X + 20, 41, 0x6B76A8, ha);
     }
 
     private void control(GuiGraphicsExtractor g, int mx, int my, int x, int y, int bh, double value, int col, double a) {
@@ -461,6 +610,285 @@ public class PayAnimMenu extends Screen {
             g.fill(0, h - bar - 1, w, h - bar + 1, HudOverlay.argb(0xBFE6FF, 0.9 * (1 - p)));
             if (ot > 700 && ((int) (ot / 40)) % 2 == 0) g.fill(0, 0, w, h, HudOverlay.argb(0xFFFFFF, 0.08 * (1 - (ot - 700) / 200.0)));
         }
+    }
+
+
+    // ------------------------------------------------ tab bar with a sliding glow under the active tab
+    private void drawTabs(GuiGraphicsExtractor g, int mx, int my, long now, double ot) {
+        double a = HudOverlay.clamp01((ot - 600) / 300.0);
+        if (a <= 0.01) return;
+        double e = HudOverlay.easeInOut((now - tabSince) / 260.0);
+        double ix = 10 + (tabFrom + (tab - tabFrom) * e) * 78;
+        int icol = HudOverlay.lerpRgb(TAB_COL[tabFrom], TAB_COL[tab], e);
+        g.fill((int) ix, 24, (int) ix + 74, 36, HudOverlay.argb(icol, 0.22 * a));
+        g.fill((int) ix, 35, (int) ix + 74, 37, HudOverlay.argb(icol, a));
+        for (int i = 0; i < TABS.length; i++) {
+            int x = 10 + i * 78;
+            boolean sel = i == tab;
+            boolean hov = inside(mx, my, x, 24, 74, 12);
+            if (!sel) g.fill(x, 24, x + 74, 36, HudOverlay.argb(0x0C0F1E, (hov ? 0.85 : 0.6) * a));
+            g.fill(x, 24, x + 74, 25, HudOverlay.argb(TAB_COL[i], (sel ? 0.9 : 0.35) * a));
+            txtC(g, TABS[i], x + 37, 26, sel ? 0xFFFFFF : (hov ? TAB_COL[i] : 0x8893C0), a);
+            if (sel) {
+                int sx = x + (int) ((now / 7) % 74);
+                g.fill(sx, 24, Math.min(x + 74, sx + 5), 25, HudOverlay.argb(0xFFFFFF, a));
+            }
+        }
+    }
+
+    private void toggleBox(GuiGraphicsExtractor g, int mx, int my, int x, int y, int bw, int bh, String label, boolean onState, double a) {
+        boolean hov = inside(mx, my, x, y, bw, bh);
+        int c = onState ? 0x55FF88 : 0xFF5A5A;
+        g.fill(x, y, x + bw, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, c, hov ? 0.45 : 0.2), 0.9 * a));
+        g.fill(x, y + bh - 1, x + bw, y + bh, HudOverlay.argb(c, a));
+        txtC(g, label, x + bw / 2, y + (bh - 8) / 2 + 1, hov ? 0xFFFFFF : c, a);
+    }
+
+    private void arrowBox(GuiGraphicsExtractor g, int mx, int my, int x, int y, int bw, int bh, String label, int col, double a) {
+        g.fill(x, y, x + bw, y + bh, HudOverlay.argb(0x141A33, 0.9 * a));
+        boolean hl = inside(mx, my, x, y, 12, bh);
+        boolean hr = inside(mx, my, x + bw - 12, y, 12, bh);
+        if (hl) g.fill(x, y, x + 12, y + bh, HudOverlay.argb(col, 0.3 * a));
+        if (hr) g.fill(x + bw - 12, y, x + bw, y + bh, HudOverlay.argb(col, 0.3 * a));
+        int ty = y + (bh - 8) / 2 + 1;
+        txt(g, "<", x + 3, ty, hl ? 0xFFFFFF : col, a);
+        txt(g, ">", x + bw - 9, ty, hr ? 0xFFFFFF : col, a);
+        txtC(g, label, x + bw / 2, ty, 0xFFFFFF, a);
+        g.fill(x, y + bh - 1, x + bw, y + bh, HudOverlay.argb(col, 0.7 * a));
+    }
+
+    // ================================================================ GAMBLE tab
+    private void drawGamble(GuiGraphicsExtractor g, int w, int h, int mx, int my, long now, double tt) {
+        double a = HudOverlay.clamp01(tt / 300.0);
+        int n = GambleGames.COUNT;
+        int pink = TAB_COL[1];
+        panel(g, 3, 40, lw, gRowTop + n * gRowH + 3, pink, now, a);
+
+        // settings
+        toggleBox(g, mx, my, 6, 44, 64, 14, GambleGames.enabled ? "GAMBLE ON" : "GAMBLE OFF", GambleGames.enabled, a);
+        String mode = GambleGames.mode < 0 ? "RANDOM GAME" : GambleGames.NAMES[GambleGames.mode];
+        arrowBox(g, mx, my, 74, 44, 120, 14, mode, pink, a);
+        toggleBox(g, mx, my, 198, 44, 72, 14, GambleGames.boost ? "WIN BOOST ON" : "WIN BOOST OFF", GambleGames.boost, a);
+        arrowBox(g, mx, my, 6, 62, 100, 14, "WIN " + GambleGames.winChance + "%", 0x55FF88, a);
+        int barW2 = 100 - 24;
+        g.fill(18, 74, 18 + barW2, 75, HudOverlay.argb(0x3A1020, a));
+        g.fill(18, 74, 18 + barW2 * GambleGames.winChance / 100, 75, HudOverlay.argb(0x55FF88, a));
+        arrowBox(g, mx, my, 110, 62, 116, 14, "FROM " + PayParser.format(GambleGames.minAmount), 0xFFD700, a);
+        if (lw > 300) txt(g, "11 games", 232, 65, 0x8893C0, a);
+
+        // game list
+        for (int i = 0; i < n; i++) {
+            double ra = HudOverlay.clamp01((tt - (150 + i * 45)) / 220.0);
+            if (ra <= 0) continue;
+            int y = gRowTop + i * gRowH;
+            int bh = gRowH - 1;
+            int off = (int) (-16 * (1 - ra));
+            int col = GambleGames.COLORS[i];
+            boolean sel = i == gSel;
+            boolean hov = inside(mx, my, 6, y, lw - 12, bh);
+            boolean forced = GambleGames.mode == i;
+            boolean dim = !GambleGames.on[i] || (GambleGames.mode >= 0 && !forced);
+            int bg = HudOverlay.lerpRgb(0x0C0F1E, col, sel ? 0.24 : (hov ? 0.12 : 0.04));
+            g.fill(6 + off, y, lw - 6 + off, y + bh, HudOverlay.argb(bg, 0.8 * ra));
+            g.fill(6 + off, y, 9 + off, y + bh, HudOverlay.argb(col, ra * (sel ? 0.65 + 0.35 * Math.sin(now / 160.0) : 0.9)));
+            if (sel) {
+                for (int x = 6; x < lw - 6; x += 6) {
+                    if (((x / 6) + (int) (now / 110)) % 2 == 0) g.fill(x + off, y, x + 3 + off, y + 1, HudOverlay.argb(col, ra));
+                }
+            }
+            int ty = y + (bh - 8) / 2 + 1;
+            txt(g, (i + 1 < 10 ? " " : "") + (i + 1) + ".", 12 + off, ty, 0x6B76A8, ra);
+            txt(g, GambleGames.NAMES[i], 30 + off, ty, dim ? 0x6B708A : (sel ? 0xFFFFFF : 0xC8D0E8), ra);
+            if (forced) txt(g, "ALWAYS", 30 + off + this.font.width(GambleGames.NAMES[i]) + 6, ty, 0xFFD700, ra * (0.6 + 0.4 * Math.sin(now / 200.0)));
+            boolean ho = inside(mx, my, lw - 62, y, 26, bh);
+            int oc = GambleGames.on[i] ? 0x55FF88 : 0xFF5A5A;
+            g.fill(lw - 62 + off, y, lw - 36 + off, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, oc, ho ? 0.45 : 0.2), 0.9 * ra));
+            txtC(g, GambleGames.on[i] ? "ON" : "OFF", lw - 49 + off, ty, oc, ra);
+            boolean hp = inside(mx, my, lw - 33, y, 27, bh);
+            g.fill(lw - 33 + off, y, lw - 6 + off, y + bh, HudOverlay.argb(HudOverlay.lerpRgb(0x141A33, col, hp ? 0.45 : 0.15), 0.9 * ra));
+            txtC(g, "TRY", lw - 19 + off, ty, hp ? 0xFFFFFF : col, ra);
+        }
+
+        // live preview of the selected game (alternates WIN and LOSE)
+        double pa = HudOverlay.clamp01((tt - 200) / 350.0);
+        if (pa <= 0) return;
+        int col = GambleGames.COLORS[gSel];
+        if (gPrevGame != gSel || gPrev == null || now - gPrev.start > GambleGames.TOTAL + 700) {
+            if (gPrevGame == gSel) gPrevWin = !gPrevWin;
+            else gPrevWin = true;
+            gPrevGame = gSel;
+            gPrev = GambleGames.preview(gSel, playerName(), Math.max(GambleGames.minAmount, 1e7), gPrevWin);
+        }
+        double sc = rw / (double) w;
+        Matrix3x2fStack m = g.pose();
+        m.pushMatrix();
+        m.translate((float) rx, (float) ry);
+        m.scale((float) sc, (float) sc);
+        for (int i = 0; i < 12; i++) {
+            g.fill(0, h * i / 12, w, h * (i + 1) / 12 + 1, HudOverlay.argb(HudOverlay.lerpRgb(0x2A1240, 0x0E1630, i / 11.0), 1.0));
+        }
+        GambleGames.render(g, gPrev, w, h, now);
+        m.popMatrix();
+        int mk = 14;
+        g.fill(rx - mk, ry - mk, rx + rw + mk, ry, HudOverlay.argb(0x070A18, 0.97));
+        g.fill(rx - mk, ry + rh, rx + rw + mk, ry + rh + mk, HudOverlay.argb(0x070A18, 0.97));
+        g.fill(rx - mk, ry, rx, ry + rh, HudOverlay.argb(0x070A18, 0.97));
+        g.fill(rx + rw, ry, rx + rw + mk, ry + rh, HudOverlay.argb(0x070A18, 0.97));
+        panel(g, rx - 4, ry - 4, rx + rw + 4, ry + rh + 4, col, now, pa);
+        if (((now / 500) % 2) == 0) g.fill(rx + 4, ry + 4, rx + 8, ry + 8, HudOverlay.argb(0xFF3030, pa));
+        txt(g, "PREVIEW: " + (gPrevWin ? "WIN" : "LOSE"), rx + 11, ry + 3, gPrevWin ? 0x55FF88 : 0xFF6A6A, pa * 0.9);
+        if (!GambleGames.enabled) {
+            for (int x = 0; x < rw; x += 10) {
+                g.fill(rx + x, ry + rh / 2 - 8, rx + Math.min(rw, x + 5), ry + rh / 2 + 8, HudOverlay.argb(0x000000, 0.5 * pa));
+            }
+            txtC(g, "GAMBLE IS OFF", rx + rw / 2, ry + rh / 2 - 4, 0xFF5A5A, pa);
+        }
+
+        int y0 = ry + rh + 8;
+        txt(g, GambleGames.NAMES[gSel], rx, y0, col, pa);
+        int ly = y0 + 10;
+        for (String line : wrap(GambleGames.DESC[gSel], Math.max(16, rw / 6))) {
+            txt(g, line, rx, ly, 0x8893C0, pa);
+            ly += 10;
+        }
+        int by = ry + rh + 52;
+        int half = (rw - 4) / 2;
+        boolean hw = inside(mx, my, rx, by, half, 16);
+        boolean hl = inside(mx, my, rx + half + 4, by, half, 16);
+        g.fill(rx, by, rx + half, by + 16, HudOverlay.argb(HudOverlay.lerpRgb(0x0C0F1E, 0x55FF88, hw ? 0.5 : 0.22), 0.92 * pa));
+        g.fill(rx + half + 4, by, rx + rw, by + 16, HudOverlay.argb(HudOverlay.lerpRgb(0x0C0F1E, 0xFF5A5A, hl ? 0.5 : 0.22), 0.92 * pa));
+        txtC(g, "TEST WIN", rx + half / 2, by + 4, hw ? 0xFFFFFF : 0x55FF88, pa);
+        txtC(g, "TEST LOSE", rx + half + 4 + half / 2, by + 4, hl ? 0xFFFFFF : 0xFF5A5A, pa);
+    }
+
+    // ================================================================ LEADERBOARD tab
+    private void drawLeaderboard(GuiGraphicsExtractor g, int w, int h, int mx, int my, long now, double tt) {
+        double a = HudOverlay.clamp01(tt / 300.0);
+        int gold = TAB_COL[2];
+        List<Leaderboard.Stat> top = Leaderboard.top(5);
+        int px1 = 6, px2 = lw, top0 = 42, bottom = h - 22;
+        panel(g, 3, 40, lw, h - 20, gold, now, a);
+        double areaH = bottom - top0;
+
+        // sweeping spotlights
+        for (int k = 0; k < 2; k++) {
+            double bx = k == 0 ? px1 + 10 : px2 - 10;
+            double ang = Math.PI / 2 + (k == 0 ? -1 : 1) * (0.35 + 0.25 * Math.sin(now / 900.0 + k * 2));
+            for (double rr = 0; rr < areaH; rr += 6) {
+                int bs = (int) (3 + rr * 0.12);
+                double x = bx + Math.cos(ang) * rr, y = top0 + Math.sin(ang) * rr;
+                g.fill((int) x - bs / 2, (int) y, (int) x + bs / 2, (int) y + 6, HudOverlay.argb(0xFFF3C0, 0.05 * a));
+            }
+        }
+
+        double[] cxF = {0.5, 0.2, 0.8};
+        double[] hF = {0.34, 0.25, 0.18};
+        int[] colC = {0xFFD700, 0xC8CDD8, 0xCD7F32};
+        long[] delay = {500, 250, 0};
+        double cw = (px2 - px1) * 0.26;
+        String[] place = {"1", "2", "3"};
+        for (int p = 0; p < 3; p++) {
+            double rise = HudOverlay.easeOutBack(HudOverlay.clamp01((tt - delay[p]) / 600.0));
+            double ch = areaH * hF[p] * Math.max(0, rise);
+            double cx = px1 + (px2 - px1) * cxF[p];
+            int x1 = (int) (cx - cw / 2), x2 = (int) (cx + cw / 2);
+            int yb = bottom, yt = (int) (bottom - ch);
+            g.fill(x1, yt, x2, yb, HudOverlay.argb(HudOverlay.lerpRgb(colC[p], 0x000000, 0.35), a));
+            g.fill(x1, yt, x2, yt + 3, HudOverlay.argb(colC[p], a));
+            g.fill(x1 + 2, yt + 3, x1 + 5, yb, HudOverlay.argb(0xFFFFFF, 0.15 * a));
+            if (ch > 16) HudOverlay.centered(g, this.font, place[p], cx, yt + Math.min(ch * 0.5, 22), (float) Math.min(3.0, ch / 14.0), HudOverlay.argb(colC[p], a));
+
+            Leaderboard.Stat s = p < top.size() ? top.get(p) : null;
+            double pop = HudOverlay.easeOutBack(HudOverlay.clamp01((tt - delay[p] - 450) / 400.0));
+            if (pop <= 0.01) continue;
+            int fs = (int) (Math.min(cw * 0.42, areaH * 0.2) * pop);
+            double bob = p == 0 ? Math.sin(now / 300.0) * 2 : 0;
+            int fy = (int) (yt - fs - 30 + bob);
+            if (s != null) {
+                g.fill((int) cx - fs / 2 - 2, fy - 2, (int) cx + fs / 2 + 2, fy + fs + 2, HudOverlay.argb(colC[p], a));
+                HudOverlay.face(g, this.font, s.name, (int) cx - fs / 2, fy, fs, a, 0x070A18);
+                if (p == 0) {
+                    HudOverlay.drawCrown(g, (int) cx, (int) (fy - 3 + Math.sin(now / 250.0) * 2), (int) (fs * 0.9), (int) (fs * 0.5), a);
+                }
+                String nm = s.name;
+                float ns = (float) Math.min(1.0, (cw + 20) / Math.max(1, this.font.width(nm)));
+                HudOverlay.centered(g, this.font, nm, cx, yt - 23, ns, HudOverlay.argb(0xFFFFFF, a));
+                HudOverlay.centered(g, this.font, PayParser.format(s.total), cx, yt - 12, p == 0 ? 1.3f : 1.1f, HudOverlay.argb(colC[p], a));
+            } else {
+                g.fill((int) cx - fs / 2, fy, (int) cx + fs / 2, fy + fs, HudOverlay.argb(0x1A1F36, 0.8 * a));
+                HudOverlay.centered(g, this.font, "?", cx, fy + fs / 2.0, (float) Math.max(1, fs / 12.0), HudOverlay.argb(0x6B76A8, a));
+                HudOverlay.centered(g, this.font, "---", cx, yt - 12, 1.0f, HudOverlay.argb(0x6B76A8, a));
+            }
+        }
+        // confetti over first place
+        if (!top.isEmpty()) {
+            Random q = new Random(11);
+            double cx = px1 + (px2 - px1) * 0.5;
+            for (int i = 0; i < 26; i++) {
+                double x = cx + (q.nextDouble() - 0.5) * cw * 1.8 + Math.sin(now / 500.0 + i) * 6;
+                double sp = 0.05 + q.nextDouble() * 0.08;
+                double y = top0 + ((now / 1000.0 * sp + q.nextDouble()) % 1.0) * areaH * 0.7;
+                g.fill((int) x, (int) y, (int) x + 2, (int) y + 3, HudOverlay.argb(HudOverlay.hsv(q.nextFloat(), 0.6f, 1f), 0.8 * a));
+            }
+        } else {
+            double ea = HudOverlay.clamp01((tt - 700) / 400.0);
+            HudOverlay.centered(g, this.font, "NO PAYMENTS YET", px1 + (px2 - px1) / 2.0, top0 + areaH * 0.22, 2.0f, HudOverlay.argb(0xFFD700, ea * (0.7 + 0.3 * Math.sin(now / 300.0))));
+            txtC(g, "when someone pays you, they show up here", px1 + (px2 - px1) / 2, (int) (top0 + areaH * 0.22) + 14, 0x8893C0, ea);
+        }
+
+        // right side: 4th + 5th, then stats
+        int rx1 = lw + 8, rx2 = w - 6;
+        int rpw = rx2 - rx1;
+        panel(g, rx1, 40, rx2, h - 46, gold, now, a);
+        txt(g, "RUNNERS-UP", rx1 + 6, 45, gold, a);
+        for (int p = 3; p < 5; p++) {
+            double ra = HudOverlay.clamp01((tt - (700 + (p - 3) * 150)) / 300.0);
+            int y = 58 + (p - 3) * 26;
+            int off = (int) (20 * (1 - ra));
+            g.fill(rx1 + 4 + off, y, rx2 - 4 + off, y + 22, HudOverlay.argb(0x0C0F1E, 0.85 * ra));
+            txt(g, "#" + (p + 1), rx1 + 8 + off, y + 7, 0x8893C0, ra);
+            Leaderboard.Stat s = p < top.size() ? top.get(p) : null;
+            if (s != null) {
+                HudOverlay.face(g, this.font, s.name, rx1 + 24 + off, y + 3, 16, ra, 0x0C0F1E);
+                txt(g, s.name, rx1 + 44 + off, y + 3, 0xFFFFFF, ra);
+                txt(g, s.count + (s.count == 1 ? " payment" : " payments"), rx1 + 44 + off, y + 12, 0x6B76A8, ra);
+                String tot = PayParser.format(s.total);
+                txt(g, tot, rx2 - 8 - this.font.width(tot) + off, y + 7, 0x55FF88, ra);
+            } else {
+                txt(g, "---", rx1 + 44 + off, y + 7, 0x6B76A8, ra);
+            }
+        }
+        double best = 0;
+        String bestBy = "---";
+        for (Leaderboard.Stat s : Leaderboard.top(100000)) {
+            if (s.best > best) {
+                best = s.best;
+                bestBy = s.name;
+            }
+        }
+        int sy = 118;
+        double sa = HudOverlay.clamp01((tt - 1000) / 400.0);
+        txt(g, "STATS", rx1 + 6, sy, gold, sa);
+        String[][] rows = {
+            {"TOTAL RECEIVED", PayParser.format(Leaderboard.grandTotal())},
+            {"PAYMENTS", String.valueOf(Leaderboard.payments())},
+            {"UNIQUE PAYERS", String.valueOf(Leaderboard.payers())},
+            {"BIGGEST", best > 0 ? PayParser.format(best) : "---"},
+            {"BY", bestBy}
+        };
+        for (int i = 0; i < rows.length; i++) {
+            int y = sy + 12 + i * 11;
+            if (y > h - 60) break;
+            txt(g, rows[i][0], rx1 + 6, y, 0x8893C0, sa);
+            String v = rows[i][1];
+            if (this.font.width(v) > rpw / 2) v = v.substring(0, Math.min(v.length(), 10));
+            txt(g, v, rx2 - 6 - this.font.width(v), y, 0xFFFFFF, sa);
+        }
+        boolean confirm = now < lbConfirmUntil;
+        boolean hov = inside(mx, my, w - 96, h - 40, 88, 14);
+        int bc = confirm ? 0xFF3030 : 0xFFB347;
+        g.fill(w - 96, h - 40, w - 8, h - 26, HudOverlay.argb(HudOverlay.lerpRgb(0x0C0F1E, bc, hov || confirm ? 0.45 : 0.18), 0.9 * a));
+        txtC(g, confirm ? "CLICK AGAIN!" : "RESET BOARD", w - 52, h - 37, hov || confirm ? 0xFFFFFF : bc, a);
     }
 
     // ================================================================ small helpers

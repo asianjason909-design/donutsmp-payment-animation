@@ -110,6 +110,18 @@ final class HudOverlay {
         return TOAST_MS;
     }
 
+    /** true while a full-screen show is on screen (gambles wait for it). */
+    static boolean showing() {
+        return active != null;
+    }
+
+    /** Any normal Minecraft sound by id, played only for you. */
+    static void vanillaSound(String id, float pitch, float vol) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        playNow(mc, Sfx.vanilla(id), pitch, vol);
+    }
+
     /** Menu click sounds (custom sounds from the mod). */
     static void uiSound(String name, float pitch, float vol) {
         Minecraft mc = Minecraft.getInstance();
@@ -164,6 +176,7 @@ final class HudOverlay {
     }
 
     static void tick(Minecraft mc) {
+        GambleGames.tick(mc);
         if (mc.level == null || mc.player == null) {
             QUEUE.clear();
             TOASTS.clear();
@@ -182,7 +195,7 @@ final class HudOverlay {
             }
         }
         if (active != null && now - active.start >= DURATION[active.level]) active = null;
-        if (active == null && !QUEUE.isEmpty()) {
+        if (active == null && !QUEUE.isEmpty() && !GambleGames.busy()) {
             active = QUEUE.poll();
             active.start = now;
         }
@@ -702,6 +715,7 @@ final class HudOverlay {
 
     private static void render(GuiGraphicsExtractor g) {
         if (active != null) renderShow(g, active);
+        GambleGames.renderActive(g);
         renderToasts(g);
     }
 
@@ -1558,7 +1572,7 @@ final class HudOverlay {
         m.popMatrix();
     }
 
-    private static void drawCrown(GuiGraphicsExtractor g, int cx, int bottom, int cw, int ch, double fade) {
+    static void drawCrown(GuiGraphicsExtractor g, int cx, int bottom, int cw, int ch, double fade) {
         int bandH = Math.max(3, ch / 3);
         g.fill(cx - cw / 2, bottom - bandH, cx + cw / 2, bottom, argb(0xB8860B, fade));
         g.fill(cx - cw / 2 + 1, bottom - bandH + 1, cx + cw / 2 - 1, bottom - 1, argb(0xFFD700, fade));
