@@ -2169,8 +2169,23 @@ final class HudOverlay {
         Minecraft mc = Minecraft.getInstance();
         var conn = mc.getConnection();
         var info = conn == null ? null : conn.getPlayerInfo(name);
+        int[] px = info == null ? FaceCache.get(name) : null;
         if (info != null) {
             PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x, y, size);
+        } else if (px != null) {
+            // skin downloaded from Mojang: draw the 8x8 face, then the hat layer on top
+            double cell = size / 8.0;
+            for (int layer = 0; layer < 2; layer++) {
+                for (int j = 0; j < 8; j++) {
+                    int y0 = y + (int) Math.round(j * cell), y1 = y + (int) Math.round((j + 1) * cell);
+                    for (int i = 0; i < 8; i++) {
+                        int c = px[layer * 64 + j * 8 + i];
+                        if ((c >>> 24) == 0) continue;
+                        int x0 = x + (int) Math.round(i * cell), x1 = x + (int) Math.round((i + 1) * cell);
+                        g.fill(x0, y0, Math.max(x0 + 1, x1), Math.max(y0 + 1, y1), c);
+                    }
+                }
+            }
         } else {
             int col = hsv(((name.hashCode() & 0x7fffffff) % 360) / 360f, 0.6f, 0.8f);
             g.fill(x, y, x + size, y + size, argb(col, 1.0));

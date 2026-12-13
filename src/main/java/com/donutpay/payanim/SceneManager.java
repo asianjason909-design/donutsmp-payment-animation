@@ -10,6 +10,7 @@ final class SceneManager {
 
     /** Every payment comes through here. real = false for !testpay (doesn't count on the leaderboard). */
     static void onPayment(double amount, String payer, boolean real) {
+        FaceCache.get(payer);
         if (real && amount > 0) Leaderboard.record(payer, amount);
         play(amount, payer, !real);
     }
