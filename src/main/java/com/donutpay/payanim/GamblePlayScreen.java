@@ -44,10 +44,44 @@ public class GamblePlayScreen extends Screen {
         MenuAudio.openSound();
     }
 
+    private long closingAt = -1;
+
+    /** ESC / CLOSE: play the power-off animation, then really close. */
     @Override
     public void onClose() {
+        if (closingAt >= 0) return;
+        closingAt = System.currentTimeMillis();
         MenuAudio.closeSound();
+    }
+
+    private void finishClose() {
+        if (closingAt == -2) return;
+        closingAt = -2;
         super.onClose();
+    }
+
+    private double closeProgress() {
+        return closingAt < 0 ? 0 : HudOverlay.clamp01((System.currentTimeMillis() - closingAt) / (double) CloseFx.DURATION);
+    }
+
+    /** Backup for the close: finish even if a frame was skipped. */
+    public void tick() {
+        if (closingAt >= 0 && closeProgress() >= 1) finishClose();
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        if (closingAt == -2) return;
+        if (closingAt < 0) {
+            drawAll(g, mx, my, delta);
+            return;
+        }
+        double p = closeProgress();
+        if (p >= 1) {
+            finishClose();
+            return;
+        }
+        CloseFx.draw(g, this.width, this.height, p, () -> drawAll(g, -1, -1, delta));
     }
 
     static void open(int game) {
@@ -274,8 +308,7 @@ public class GamblePlayScreen extends Screen {
     }
 
     // ================================================================ drawing
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    private void drawAll(GuiGraphicsExtractor g, int mx, int my, float delta) {
         long now = System.currentTimeMillis();
         update(now);
         int w = this.width, h = this.height;
