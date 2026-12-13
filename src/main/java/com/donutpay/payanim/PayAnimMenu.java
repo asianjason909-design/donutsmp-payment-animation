@@ -54,6 +54,13 @@ public class PayAnimMenu extends Screen {
 
     public PayAnimMenu() {
         super(Component.literal("PayAnim Control Room"));
+        MenuAudio.openSound();
+    }
+
+    @Override
+    public void onClose() {
+        MenuAudio.closeSound();
+        super.onClose();
     }
 
     static void open() {
@@ -64,6 +71,7 @@ public class PayAnimMenu extends Screen {
     // ================================================================ layout + click targets
     @Override
     protected void init() {
+        MenuAudio.enter();
         int w = this.width, h = this.height;
         lw = Math.max(300, (int) (w * 0.62));
         rowTop = 50;

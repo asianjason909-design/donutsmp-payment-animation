@@ -204,6 +204,24 @@
       "payanim:magic_chime"
     ]
   },
+  "menu_close": {
+    "sounds": [
+      "payanim:menu_close"
+    ]
+  },
+  "menu_music": {
+    "sounds": [
+      {
+        "name": "payanim:menu_music",
+        "stream": true
+      }
+    ]
+  },
+  "menu_open": {
+    "sounds": [
+      "payanim:menu_open"
+    ]
+  },
   "meteor_whistle": {
     "sounds": [
       "payanim:meteor_whistle"

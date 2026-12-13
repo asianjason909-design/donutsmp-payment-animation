@@ -41,6 +41,13 @@ public class GamblePlayScreen extends Screen {
     public GamblePlayScreen(int game) {
         super(Component.literal("Play Gamble"));
         this.game = Math.max(0, Math.min(GambleGames.COUNT - 1, game));
+        MenuAudio.openSound();
+    }
+
+    @Override
+    public void onClose() {
+        MenuAudio.closeSound();
+        super.onClose();
     }
 
     static void open(int game) {
@@ -66,6 +73,7 @@ public class GamblePlayScreen extends Screen {
     // ================================================================ layout
     @Override
     protected void init() {
+        MenuAudio.enter();
         btns.clear();
         int w = this.width, h = this.height;
         if (run == null) newIdle();
